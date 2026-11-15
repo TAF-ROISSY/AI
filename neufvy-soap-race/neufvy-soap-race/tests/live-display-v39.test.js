@@ -1,0 +1,11 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {presentation,splitLeaders,time}=require('../live-display');
+const state={trackSuspended:false,official:false,serverTime:'2026-11-15T10:00:05.000Z',live:{status:'EN_PISTE',startAt:'2026-11-15T10:00:00.000Z'}};
+test('timer uses server timestamp and local elapsed time',()=>assert.equal(presentation(state,11000,10000).elapsedMs,6000));
+test('timer disabled on stale connection',()=>assert.equal(presentation(state,17001,10000).showTimer,false));
+test('timer disabled when course suspended',()=>assert.equal(presentation({...state,trackSuspended:true},11000,10000).showTimer,false));
+test('timer enabled when live and fresh',()=>assert.equal(presentation(state,11000,10000).showTimer,true));
+test('invalid clock does not produce a time',()=>assert.equal(time(NaN),'—'));
+test('split leaderboard ignores runs without splits',()=>assert.deepEqual(splitLeaders([{number:2,vehicle:'B',intermediateMs:2000},{number:1,vehicle:'A',intermediateMs:1000},{number:3,vehicle:'C'}]).map(x=>x.number),['1','2']));
+test('split leaderboard limited to three',()=>assert.equal(splitLeaders(Array.from({length:5},(_,i)=>({number:i,intermediateMs:i*1000}))).length,3));

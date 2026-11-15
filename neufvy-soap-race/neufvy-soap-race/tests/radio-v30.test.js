@@ -1,0 +1,9 @@
+'use strict';const test=require('node:test'),assert=require('node:assert/strict'),rtc=require('../radio-signaling');
+const vol={name:'Vol',role:'checkpoint'},pc={name:'PC',role:'depart'},other={name:'Other',role:'arrivee'};
+function setup(){rtc.reset();rtc.register(vol,['mairie'],'client_volunteer');rtc.register(pc,[],'client_depart_01');rtc.register(other,[],'client_arrivee1')}
+test('volunteer can answer an authorized incoming PC call',()=>{setup();rtc.signal(pc,{from:'client_depart_01',to:'client_volunteer',kind:'offer',payload:{sdp:'x'}});assert.equal(rtc.signal(vol,{from:'client_volunteer',to:'client_depart_01',kind:'answer',payload:{sdp:'y'}}).queued,true)});
+test('volunteer can send ICE for existing call',()=>{setup();rtc.signal(pc,{from:'client_depart_01',to:'client_volunteer',kind:'offer'});assert.equal(rtc.signal(vol,{from:'client_volunteer',to:'client_depart_01',kind:'ice',payload:{candidate:'x'}}).queued,true)});
+test('volunteer cannot initiate call',()=>{setup();assert.throws(()=>rtc.signal(vol,{from:'client_volunteer',to:'client_depart_01',kind:'offer'}),/interdite/)});
+test('third party cannot inject call signaling',()=>{setup();rtc.signal(pc,{from:'client_depart_01',to:'client_volunteer',kind:'offer'});assert.throws(()=>rtc.signal(other,{from:'client_arrivee1',to:'client_volunteer',kind:'ice'}),/Aucun appel/)});
+test('busy peer refuses second call',()=>{setup();rtc.signal(pc,{from:'client_depart_01',to:'client_volunteer',kind:'offer'});assert.throws(()=>rtc.signal(other,{from:'client_arrivee1',to:'client_volunteer',kind:'offer'}),/occupé/)});
+test('hangup closes authorization',()=>{setup();rtc.signal(pc,{from:'client_depart_01',to:'client_volunteer',kind:'offer'});rtc.signal(vol,{from:'client_volunteer',to:'client_depart_01',kind:'hangup'});assert.throws(()=>rtc.signal(vol,{from:'client_volunteer',to:'client_depart_01',kind:'ice'}),/Aucun appel/)});

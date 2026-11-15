@@ -1,0 +1,10 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const cp=require('../checkpoints'),core=require('../core');
+const audit=()=>{};
+test('un nombre libre de checkpoints est configurable et initialement rouge',()=>{const db=core.fresh();for(let i=0;i<12;i++)cp.configure(db,{name:'Obstacle '+i},'direction',audit);assert.equal(cp.ensure(db).points.length,12);assert.equal(cp.gate(db).length,12)});
+test('un rouge ferme immédiatement la piste',()=>{const db=core.fresh(),p=cp.configure(db,{name:'Saut mairie'},'direction',audit);db.track.state='OUVERTE';cp.set(db,{id:p.id,state:'ROUGE',reason:'Obstacle dangereux'},'checkpoint',audit,core.stopTrack);assert.notEqual(db.track.state,'OUVERTE')});
+test('un vert ne réouvre jamais la piste',()=>{const db=core.fresh(),p=cp.configure(db,{name:'Saut mairie'},'direction',audit);cp.set(db,{id:p.id,state:'ROUGE',reason:'Chute'},'checkpoint',audit,core.stopTrack);cp.set(db,{id:p.id,state:'VERT'},'checkpoint',audit,core.stopTrack);assert.notEqual(db.track.state,'OUVERTE');assert.deepEqual(cp.gate(db),[])});
+test('un seul rouge bloque la checklist de départ',()=>{const db=core.fresh(),a=cp.configure(db,{name:'A'},'direction',audit),b=cp.configure(db,{name:'B'},'direction',audit);cp.set(db,{id:a.id,state:'VERT'},'checkpoint',audit,core.stopTrack);assert.match(core.startChecklist(db,{}).join(' '),/Checkpoint B au rouge/)});
+test('les motifs et identités opérateur sont contrôlés',()=>{const db=core.fresh(),p=cp.configure(db,{name:'A',operator:'Lou'},'direction',audit);assert.throws(()=>cp.set(db,{id:p.id,state:'ROUGE',reason:'chute',operator:'Paul'},'checkpoint',audit,core.stopTrack),/non affecté/);assert.throws(()=>cp.set(db,{id:p.id,state:'ROUGE',operator:'Lou'},'checkpoint',audit,core.stopTrack),/Motif/)});
+test('aucun checkpoint en mode sécurisé est bloquant',()=>assert.deepEqual(cp.gate(core.fresh(),true),['Aucun checkpoint configuré']));

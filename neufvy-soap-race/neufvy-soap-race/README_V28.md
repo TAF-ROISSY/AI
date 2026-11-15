@@ -1,0 +1,3 @@
+# V28 — Signalisation WebRTC et présence éphémère
+
+Ajout de `/api/radio/hello`, `/api/radio/poll`, `/api/radio/rtc` en mode authentifié. Présence TTL 30 secondes, files d’événements limitées, vérification d’identité de l’émetteur, signaux offer/answer/ice/hangup. Aucun flux audio n’est transporté par le serveur ; les navigateurs peuvent exploiter ces signaux pour négocier WebRTC, mais l’interface actuelle ne démarre **pas** de connexion audio. Le routage reste expérimental : **ne pas déployer en production**, il manque les restrictions de destinataires, la gestion des canaux et un serveur TURN. Les radios de sécurité indépendantes restent obligatoires.

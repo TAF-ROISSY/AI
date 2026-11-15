@@ -1,0 +1,5 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');const auth=require('../auth');
+test('hachage scrypt et vérification de mot de passe',()=>{const x=auth.hash('mot-de-passe-fort-123');assert.ok(auth.verify('mot-de-passe-fort-123',x));assert.equal(auth.verify('faux',x),false)});
+test('connexion, session et déconnexion',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nsr-auth-')),file=path.join(dir,'users.json');fs.writeFileSync(file,JSON.stringify({users:[{username:'test',role:'direction',enabled:true,...auth.hash('test-strong-password')}] }));const s=auth.login(file,'test','test-strong-password');assert.equal(auth.session(s.token).role,'direction');auth.logout(s.token);assert.equal(auth.session(s.token),null);fs.rmSync(dir,{recursive:true,force:true})});
+test('refus des mots de passe incorrects',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nsr-auth-')),file=path.join(dir,'users.json');fs.writeFileSync(file,JSON.stringify({users:[]}));assert.throws(()=>auth.login(file,'inconnu','faux'));fs.rmSync(dir,{recursive:true,force:true})});

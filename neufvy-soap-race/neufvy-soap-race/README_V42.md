@@ -1,0 +1,7 @@
+# V42 — Trois stations humaines synchronisées
+
+Aucune cellule de chronométrage. Trois opérateurs humains : DEPART (rôle depart), INTERMEDIAIRE (rôle technique), ARRIVEE (rôle arrivee). Interface `/station.html` ; mode authentifié obligatoire. Synchronisation client/serveur par 7 échantillons, choix du plus faible RTT, compensation de l'écart estimé et rejet des mesures >300 ms RTT (incertitude >150 ms). Vérification renouvelée toutes les 2 minutes. Horodatage à l'appui, résultat provisoire et anti-doublon. Un départ doit avoir été autorisé et confirmé dans le journal avant horodatage ; une arrivée doit avoir été confirmée. La saisie manuelle ne commande jamais l'ouverture de la piste.
+
+Limites : synchronisation indicative via HTTP et horloge de l'appareil, pas de garantie de précision au centième sur réseau mobile. Mesure de dérive, resynchronisation continue, journal de corrections et validation de terrain encore nécessaires. Le chronométrage V42 est distinct du module historique V41 et n'est pas encore relié automatiquement au classement LIVE SHOW. Les anciens endpoints matériels restent dans le code à des fins de compatibilité, mais ne doivent pas être utilisés pour l'événement.
+
+Audio : la radio existante V41 permet la signalisation de groupe et des appels WebRTC individuels expérimentaux avec TURN ; **la diffusion audio collective n'est pas finalisée ni validée sur appareils réels**. Radios physiques de sécurité obligatoires. Aucun déploiement AWS.

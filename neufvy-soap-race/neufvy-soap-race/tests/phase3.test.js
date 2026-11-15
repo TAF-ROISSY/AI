@@ -1,0 +1,10 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),core=require('../core'),p=require('../phase3');
+const audit=core.audit;
+function setup(){const d=core.fresh();p.ensure(d);d.track.state='OUVERTE';d.runs=[{id:'r1',status:'ARRIVE_PROVISOIRE'}];return d}
+test('stations require verified clocks and backup',()=>{const d=setup();assert.throws(()=>p.station(d,{station:'DEPART',clockId:'clock',operator:'Jean',commonTimebaseVerified:true},'direction',audit),/secours/)});
+test('only authorized staff verify stations',()=>{assert.throws(()=>p.station(setup(),{station:'DEPART'},'benevoles',audit),/Habilitation/)});
+test('review blocks missing independent observations',()=>{assert.equal(p.review(setup(),'r1').readyForHumanReview,false)});
+test('manual observations produce a non-official review',()=>{const d=setup();for(const station of ['DEPART','ARRIVEE'])p.station(d,{station,clockId:'clock-'+station,operator:'Operateur',commonTimebaseVerified:true,independentBackupVerified:true},'direction',audit);p.observe(d,{station:'DEPART',runId:'r1',observedAt:'2026-11-14T12:00:00.000Z'},'depart',audit);p.observe(d,{station:'ARRIVEE',runId:'r1',observedAt:'2026-11-14T12:00:32.300Z'},'arrivee',audit);const r=p.review(d,'r1');assert.equal(r.observedDurationMs,32300);assert.equal(r.official,false);assert.equal(p.reconcile(d,{runId:'r1',reason:'Concordance des deux stations'},'direction',audit).official,false)});
+test('duplicate station event rejected',()=>{const d=setup();p.station(d,{station:'DEPART',clockId:'clock-start',operator:'Operateur',commonTimebaseVerified:true,independentBackupVerified:true},'direction',audit);const input={station:'DEPART',runId:'r1',observedAt:'2026-11-14T12:00:00.000Z'};p.observe(d,input,'depart',audit);assert.throws(()=>p.observe(d,input,'depart',audit),/déjà/)});
+test('critical incident blocks review',()=>{const d=setup();d.incidents=[{severity:'CRITIQUE',status:'OUVERT'}];assert.match(p.review(d,'r1').blockers.join(' '),/Incident/)});

@@ -1,0 +1,11 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const floor=require('../radio-floor');
+const alice={name:'Alice',role:'checkpoint'},bob={name:'Bob',role:'checkpoint'},pc={name:'PC',role:'depart'};
+test.beforeEach(()=>floor.reset());
+test('PC sees the live speaker and their sector',()=>{floor.claim(alice,'mairie',1000);assert.equal(floor.visible(pc,2000).postId,'mairie');assert.equal(floor.visible(pc,2000).by,'Alice')});
+test('other volunteers cannot see the speaker identity or sector',()=>{floor.claim(alice,'mairie',1000);const v=floor.visible(bob,2000);assert.equal(v.by,'Autre poste');assert.equal(v.postId,undefined);assert.equal(v.role,undefined);assert.equal(JSON.stringify(v).includes('Alice'),false);assert.equal(JSON.stringify(v).includes('mairie'),false)});
+test('speaker sees own lease',()=>{floor.claim(alice,'mairie',1000);assert.equal(floor.visible(alice,2000).postId,'mairie')});
+test('expired speaker is removed from map',()=>{floor.claim(alice,'mairie',1000);assert.deepEqual(floor.visible(pc,13001),{busy:false})});
+test('unauthorized actor cannot claim a floor',()=>{assert.throws(()=>floor.claim({name:'X',role:'public'},null,1000),/autorisé/)});

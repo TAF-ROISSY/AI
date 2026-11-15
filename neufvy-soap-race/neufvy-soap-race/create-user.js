@@ -1,0 +1,6 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),auth=require('./auth');
+const [username,role]=process.argv.slice(2);const file=process.env.NSR_USERS_FILE||path.join(__dirname,'data','users.json');
+if(!username||!/^[a-zA-Z0-9_.-]{3,50}$/.test(username)||!auth.ROLES.includes(role)){console.error('Usage: NSR_USERS_FILE=... node create-user.js <identifiant> <role>');process.exit(1)}
+if(!process.stdin.isTTY){console.error('Création réservée au terminal interactif');process.exit(1)}
+process.stdout.write('Mot de passe (visible dans ce terminal) : ');process.stdin.setEncoding('utf8');process.stdin.once('data',line=>{const password=line.trimEnd();if(password.length<12){console.error('12 caractères minimum');process.exitCode=1;return}let data={users:[]};try{data=JSON.parse(fs.readFileSync(file,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}if(data.users.some(u=>u.username===username)){console.error('Utilisateur déjà existant');process.exitCode=1;return}fs.mkdirSync(path.dirname(file),{recursive:true});data.users.push({username,role,enabled:true,...auth.hash(password)});fs.writeFileSync(file,JSON.stringify(data,null,2),{mode:0o600});fs.chmodSync(file,0o600);console.log('Utilisateur créé :',username,role)})

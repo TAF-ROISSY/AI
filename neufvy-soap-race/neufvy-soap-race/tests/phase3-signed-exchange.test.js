@@ -1,0 +1,10 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),signed=require('../phase3-signed-exchange');
+const key='a'.repeat(40),entry={station:'DEPART',runId:'RUN-001',operator:'Alice Martin',observedAt:'2026-11-14T12:00:00.000Z'};
+const make=()=>signed.create([entry],'DEPART','batch_20261114_abcdef','2026-11-14T12:01:00.000Z',key);
+test('enveloppe signée vérifiable et non officielle',()=>{const result=signed.verify([entry],make(),key,new Set());assert.equal(result.authenticated,true);assert.equal(result.official,false);assert.equal(result.departureAuthorized,false)});
+test('mauvaise clé refusée',()=>assert.throws(()=>signed.verify([entry],make(),'b'.repeat(40)),/Signature/));
+test('modification de temps refusée',()=>assert.throws(()=>signed.verify([{...entry,observedAt:'2026-11-14T12:00:01.000Z'}],make(),key),/Signature|Intégrité/));
+test('rejeu du même lot refusé',()=>assert.throws(()=>signed.verify([entry],make(),key,new Set(['batch_20261114_abcdef'])),/déjà reçu/));
+test('station mélangée refusée',()=>assert.throws(()=>signed.create([entry],'ARRIVEE','batch_20261114_abcdef','2026-11-14T12:01:00.000Z',key),/mélangées/));
+test('clé faible refusée',()=>assert.throws(()=>signed.create([entry],'DEPART','batch_20261114_abcdef','2026-11-14T12:01:00.000Z','abc'),/Clé/));

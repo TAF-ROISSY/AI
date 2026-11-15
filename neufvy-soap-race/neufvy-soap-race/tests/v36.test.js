@@ -1,0 +1,13 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.join(__dirname,'..');
+const server=fs.readFileSync(path.join(root,'server.js'),'utf8');
+const pc=fs.readFileSync(path.join(root,'public/pc-course.js'),'utf8');
+const vol=fs.readFileSync(path.join(root,'public/benevole.js'),'utf8');
+test('console secured only and role restricted',()=>{assert.match(server,/\/api\/course\/console/);assert.match(server,/Console réservée au mode authentifié/);assert.match(server,/\['direction','securite','depart','arrivee','checkpoint'\]/)});
+test('volunteer server scope filters checkpoints',()=>{assert.match(server,/scope:'OWN_SECTOR'/);assert.match(server,/points:c\.points\.filter|const points=c\.points\.filter/);assert.match(server,/points:scope\.points/)});
+test('volunteer cannot modify other sector',()=>{assert.match(server,/if\(b\.id!==assigned\.id\)throw Error\('Secteur non autorisé'\)/);assert.match(server,/cp\.operator!==session\.username/)});
+test('volunteer cannot clear red',()=>assert.match(server,/Un volontaire ne peut pas lever un blocage rouge/));
+test('PC console supports four screens and multi-window',()=>{for(const x of ['overview','sectors','timing','radio'])assert.ok(pc.includes(x));assert.match(pc,/window\.open\('\/pc-course\.html/)});
+test('volunteer single screen and stop action',()=>{assert.match(vol,/\/api\/checkpoints\/status/);assert.match(vol,/\$\('stop'\)\.onclick/);assert.match(vol,/d\.points\.length!==1/)});
+test('console endpoints are allowlisted',()=>{for(const x of ['pc-course.html','benevole.html','pc-course.js','benevole.js'])assert.ok(server.includes("'/"+x+"'"))});

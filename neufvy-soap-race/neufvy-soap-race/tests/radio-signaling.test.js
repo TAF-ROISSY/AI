@@ -1,0 +1,7 @@
+'use strict';const test=require('node:test'),assert=require('node:assert/strict');const rtc=require('../radio-signaling');const a={name:'Alice',role:'checkpoint'},b={name:'Bob',role:'depart'};test.beforeEach(()=>rtc.reset());
+test('presence and poll',()=>{rtc.register(a,['mairie'],'client_0001');rtc.register(b,[],'client_0002');assert.equal(rtc.poll(a,'client_0001').peers[0].name,'Bob')});
+test('signal delivered once',()=>{rtc.register(a,['mairie'],'client_0001');rtc.register(b,[],'client_0002');rtc.signal(b,{from:'client_0002',to:'client_0001',kind:'offer',payload:{sdp:'test'}});assert.equal(rtc.poll(a,'client_0001').inbox.length,1);assert.equal(rtc.poll(a,'client_0001').inbox.length,0)});
+test('cannot spoof identity',()=>{rtc.register(a,[],'client_0001');assert.throws(()=>rtc.poll(b,'client_0001'),/invalide/)});
+test('unknown target denied',()=>{rtc.register(a,[],'client_0001');assert.throws(()=>rtc.signal(a,{from:'client_0001',to:'missing',kind:'offer'}),/hors ligne/)});
+test('invalid signal kind denied',()=>{rtc.register(a,[],'client_0001');rtc.register(b,[],'client_0002');assert.throws(()=>rtc.signal(b,{from:'client_0002',to:'client_0001',kind:'BAD'}),/invalide/)});
+test('volunteer cannot initiate private signaling',()=>{rtc.register(a,['mairie'],'client_0001');rtc.register(b,[],'client_0002');assert.throws(()=>rtc.signal(a,{from:'client_0001',to:'client_0002',kind:'offer'}),/interdite/)});

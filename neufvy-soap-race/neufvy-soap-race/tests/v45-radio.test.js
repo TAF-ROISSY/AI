@@ -1,0 +1,13 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const floor=require('../radio-floor'),quality=require('../radio-quality');
+const alice={name:'Alice',role:'checkpoint'},pc={name:'PC',role:'depart'};
+test.beforeEach(()=>{floor.reset();quality.reset()});
+test('V45: lease is renewed by the speaker while talking',()=>{floor.claim(alice,'mairie',0,'client_alice');floor.claim(alice,'mairie',10000,'client_alice');assert.equal(floor.state(15000).busy,true)});
+test('V45: talk time is capped even with renewals (stuck microphone)',()=>{floor.claim(alice,'mairie',0,'client_alice');for(let t=5000;t<60000;t+=5000)floor.claim(alice,'mairie',t,'client_alice');assert.equal(floor.state(59999).busy,true);assert.equal(floor.state(60000).busy,false)});
+test('V45: another device of the same operator cannot take over the floor',()=>{floor.claim(alice,'mairie',0,'client_alice');assert.throws(()=>floor.claim(alice,'mairie',1000,'client_other'),/occupé/)});
+test('V45: channel is free again after expiry, without any action',()=>{floor.claim(alice,'mairie',0,'client_alice');assert.equal(floor.claim(pc,null,12000,'client_pc001').busy,true)});
+test('V45: quality report is sanitised',()=>{quality.report(alice,'client_alice',{links:[{state:'connected',relay:true,rttMs:80,lossPct:1,jitterMs:5,extra:'<script>'},{state:'hacked',rttMs:-5}],iceFailures:'x'},1000);const s=quality.summary(pc,2000);assert.equal(s.posts.length,1);assert.deepEqual(s.posts[0].links[1],{state:'new',relay:false,rttMs:null,lossPct:null,jitterMs:null});assert.equal(JSON.stringify(s).includes('script'),false);assert.equal(s.advisoryOnly,true)});
+test('V45: volunteers cannot read other posts quality',()=>{assert.throws(()=>quality.summary(alice),/Habilitation/)});
+test('V45: degraded and stale links are reported as such',()=>{quality.report(alice,'client_alice',{links:[{state:'failed'}]},1000);assert.equal(quality.summary(pc,2000).posts[0].grade,'DEGRADEE');assert.equal(quality.summary(pc,40000).posts.length,0)});
+test('V45: invalid client id rejected',()=>assert.throws(()=>quality.report(alice,'x',{}),/invalide/));

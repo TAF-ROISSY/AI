@@ -1,0 +1,9 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');const live=require('../live-show'),core=require('../core');
+test('public payload excludes internal secrets and audit',()=>{const db=core.fresh();db.secret='hidden';db.audit=[{private:'secret'}];const x=live.publicState(db);assert.equal(JSON.stringify(x).includes('hidden'),false);assert.equal(JSON.stringify(x).includes('private'),false)});
+test('consent required for team photos and pilot',()=>{const db=core.fresh();assert.throws(()=>live.team(db,{number:1,name:'Test',photo:'https://example.com/a.jpg'}),/Autorisation/)});
+test('invalid media protocols rejected',()=>{const db=core.fresh();assert.throws(()=>live.team(db,{number:1,name:'Test',photo:'javascript:alert(1)',consent:true}),/HTTPS/)});
+test('valid public team metadata',()=>{const db=core.fresh();live.team(db,{number:'7',name:'Les bolides',category:'Adultes',consent:true,photo:'https://example.com/team.jpg'});assert.equal(live.publicState(db).teams[0].name,'Les bolides')});
+test('intermediate refuses run not started',()=>{const db=core.fresh();db.runs=[{id:'x',status:'AUTORISE'}];assert.throws(()=>live.split(db,'x'),/en piste/)});
+test('intermediate records once for active run',()=>{const db=core.fresh();db.runs=[{id:'x',status:'EN_PISTE',startAt:new Date(Date.now()-2000).toISOString()}];assert.ok(live.split(db,'x').intermediateMs>=0);assert.throws(()=>live.split(db,'x'),/déjà/)});
+test('upcoming requires authorized run',()=>{const db=core.fresh();db.runs=[{id:'x',status:'ARRIVE_PROVISOIRE'}];assert.throws(()=>live.upcoming(db,'x'),/autorisé/)});
+test('public page and script do not expose operator token',()=>{const js=fs.readFileSync('public/live.js','utf8');assert.doesNotMatch(js,/x-demo-token|x-session-token|api\/action/)});

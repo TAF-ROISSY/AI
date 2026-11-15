@@ -1,0 +1,10 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const phase3=require('../phase3'),corrections=require('../phase3-corrections');
+function fixture(){return {track:{state:'OUVERTE'},incidents:[],runs:[{id:'r1',status:'ARRIVE_PROVISOIRE'}],phase3:{stations:{DEPART:{},ARRIVEE:{}},observations:[{id:'a',runId:'r1',station:'DEPART',observedAt:'2026-11-14T12:00:00.000Z'},{id:'b',runId:'r1',station:'ARRIVEE',observedAt:'2026-11-14T12:01:00.000Z'}],corrections:[],reviews:[]}}}
+const audit=()=>{};
+test('review uses original observations before correction',()=>{assert.equal(phase3.review(fixture(),'r1').observedDurationMs,60000)});
+test('pending correction blocks human reconciliation',()=>{const db=fixture();corrections.propose(db,{observationId:'b',proposedAt:'2026-11-14T12:01:10.000Z',reason:'Erreur de saisie contrôlée'},'arrivee',audit);assert.equal(phase3.review(db,'r1').readyForHumanReview,false)});
+test('approved correction changes provisional duration and invalidates earlier review',()=>{const db=fixture();const review=phase3.reconcile(db,{runId:'r1',reason:'Validation de simulation'},'direction',audit);const c=corrections.propose(db,{observationId:'b',proposedAt:'2026-11-14T12:01:10.000Z',reason:'Erreur de saisie contrôlée'},'arrivee',audit);corrections.decide(db,{id:c.id,approve:true,reason:'Contrôle croisé'},'direction',audit);assert.equal(phase3.review(db,'r1').observedDurationMs,70000);assert.equal(review.status,'INVALIDE_APRES_CORRECTION')});
+test('rejected correction retains original time',()=>{const db=fixture();const c=corrections.propose(db,{observationId:'b',proposedAt:'2026-11-14T12:01:10.000Z',reason:'Erreur de saisie contrôlée'},'arrivee',audit);corrections.decide(db,{id:c.id,approve:false,reason:'Non justifiée'},'direction',audit);assert.equal(phase3.review(db,'r1').observedDurationMs,60000)});
+test('no official results are produced by reconciliation',()=>{const db=fixture();assert.equal(phase3.reconcile(db,{runId:'r1',reason:'Validation de simulation'},'direction',audit).official,false)});
