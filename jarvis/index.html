@@ -497,7 +497,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
         if ((res.status === 429 || res.status === 502) && i < tries - 1) { await wait(1500 * (i + 1)); continue; }
         return res;
       } catch (e) {
-        if (e.name === "AbortError" || i >= tries - 1) throw e;
+        if (init.signal?.aborted || e.name === "AbortError" || i >= tries - 1) throw e;
         await wait(1500 * (i + 1));
       }
     }
@@ -506,16 +506,17 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     const { url, key, ckey } = cfg();
     if (!url || !key) { openSettings(); throw new Error("Configure d’abord le serveur et la clé."); }
     const taf = await tafToken();
+    const method = opts.method || "GET";
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), opts.timeout || 120000);
     try {
       const res = await fetchRetry(url + path, {
-        method: opts.method || "GET", signal: ctrl.signal,
+        method, signal: ctrl.signal,
         headers: { "X-Jarvis-Key": key, ...(ckey ? { "X-Anthropic-Key": ckey } : {}),
           ...(taf ? { "X-TAF-OPS-Token": taf } : {}),
           ...(opts.body ? { "Content-Type": "application/json" } : {}) },
         body: opts.body ? JSON.stringify(opts.body) : undefined,
-      });
+      }, method === "GET" ? 3 : 1);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = res.status === 401 ? "Clé Jarvis refusée : vérifie-la dans les Réglages."
@@ -687,7 +688,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   // ================= voix =================
   // Voix naturelle (Amazon Polly via le serveur) ; repli sur la voix du téléphone.
   const audio = new Audio(); audio.preload = "auto"; audio.playsInline = true;
-  let unlocked = false, meter = null;
+  let unlocked = false, meter = null, voiceTurn = 0, voiceRequest;
   function silentWav() {  // 0,1 s de silence, format WAV valide pour iOS
     const n = 2205, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
     const w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
@@ -698,23 +699,37 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   }
   function unlockAudio() {  // débloque la lecture audio iOS — jamais pendant l'écoute du micro
     if (unlocked || listening) return; unlocked = true;
-    audio.src = silentWav();
-    audio.play().then(() => audio.pause()).catch(() => { unlocked = false; });
+    const source = silentWav();
+    audio.src = source;
+    audio.play().then(() => { if (audio.src === source) audio.pause(); })
+      .catch(() => { unlocked = false; }).finally(() => URL.revokeObjectURL(source));
   }
   // Débloque au premier toucher… sauf sur le micro / le réacteur (sinon iOS coupe la captation)
   document.addEventListener("pointerdown", (e) => {
     if (!e.target.closest("#mic, #reactor")) unlockAudio();
   });
-  function stopVoice() { audio.pause(); speechSynthesis?.cancel(); clearInterval(meter); setCaption(""); }
-  function phoneVoice(text, after) {
+  function stopVoice() {
+    voiceTurn++;
+    voiceRequest?.abort();
+    voiceRequest = undefined;
+    audio.onplay = audio.onpause = audio.onended = null;
+    audio.pause();
+    if (audio.src.startsWith("blob:")) URL.revokeObjectURL(audio.src);
+    audio.removeAttribute("src");
+    window.speechSynthesis?.cancel();
+    clearInterval(meter);
+    setCaption("");
+    if (R.mode === "speak") setMode("idle");
+  }
+  function phoneVoice(text, after, turn) {
     if (!("speechSynthesis" in window) || !text) { setMode("idle"); return; }
     const u = new SpeechSynthesisUtterance(text); u.lang = "fr-FR"; u.rate = 1.04; u.pitch = .95;
     const fr = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("fr"));
     u.voice = fr.find((v) => /Thomas|Premium|Enhanced|Google/i.test(v.name)) || fr[0] || null;
     R.env = null; setCaption(text);
-    u.onstart = () => setMode("speak");
-    u.onend = () => { setMode("idle"); setCaption(""); after?.(); };
-    u.onerror = () => { setMode("idle"); setCaption(""); };
+    u.onstart = () => { if (turn === voiceTurn) setMode("speak"); };
+    u.onend = () => { if (turn === voiceTurn) { setMode("idle"); setCaption(""); after?.(); } };
+    u.onerror = () => { if (turn === voiceTurn) { setMode("idle"); setCaption(""); } };
     speechSynthesis.speak(u);
   }
   async function envelopeOf(blob) {
@@ -738,26 +753,32 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   async function speak(text, after) {
     if (!text) { setMode("idle"); return; }
     stopVoice();
+    const turn = voiceTurn;
     const voice = store.get("voice") || "Remi";
-    if (voice === "phone") { phoneVoice(text, after); return; }
+    if (voice === "phone") { phoneVoice(text, after, turn); return; }
+    const request = new AbortController();
+    voiceRequest = request;
     setMode("think");
     try {
       const { url, key } = cfg();
-      const res = await fetchRetry(url + "/api/v1/tts", { method: "POST",
+      const res = await fetchRetry(url + "/api/v1/tts", { method: "POST", signal: request.signal,
         headers: { "X-Jarvis-Key": key, "Content-Type": "application/json" },
         body: JSON.stringify({ text: text.slice(0, 2900), voice }) }, 2);
       if (!res.ok) throw new Error("tts " + res.status);
       const blob = await res.blob();
-      if (audio.src.startsWith("blob:")) URL.revokeObjectURL(audio.src);
+      const envelope = await envelopeOf(blob);
+      if (turn !== voiceTurn) return;
       audio.src = URL.createObjectURL(blob);
-      R.env = await envelopeOf(blob);  // amplitude réelle, synchronisée sur la lecture
+      R.env = envelope;  // amplitude réelle, synchronisée sur la lecture
       setCaption(text);
       audio.onplay = () => setMode("speak");
       audio.onpause = () => { if (R.mode === "speak") setMode("idle"); setCaption(""); };
       audio.onended = () => { if (R.mode === "speak") setMode("idle"); setCaption(""); after?.(); };
       await audio.play();
     } catch (e) {
-      phoneVoice(text, after);  // serveur ou lecture indisponible : voix du téléphone
+      if (turn === voiceTurn) phoneVoice(text, after, turn);
+    } finally {
+      if (voiceRequest === request) voiceRequest = undefined;
     }
   }
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -863,7 +884,6 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
 
   function toggleMic() {
     if (busy) return;
-    if (R.mode === "speak") { stopVoice(); }
     if (recState) { stopServerRecording(); return; }
     if (useServerSTT()) { stopVoice(); startServerRecording(); return; }
     if (listening) { rec.stop(); return; }
