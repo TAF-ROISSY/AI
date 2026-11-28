@@ -1,0 +1,72 @@
+import platform
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from jarvis.server.connectors import Connectors, Operation
+from jarvis.server.local_agent import LocalAgent
+from jarvis.server.maintenance import Evaluation, review
+
+
+class OperationsTest(unittest.TestCase):
+    def test_agent_lists_only_configured_folders_and_logs_denials(self):
+        with TemporaryDirectory() as directory:
+            base = Path(directory)
+            folder = base / "allowed"
+            folder.mkdir()
+            (folder / "example.txt").touch()
+            (folder / "external").symlink_to(base, target_is_directory=True)
+            audit = []
+            registry = Connectors(LocalAgent({"documents": folder}).operations(),
+                                  lambda *event: audit.append(event))
+            permissions = {"agent:files:list"}
+            self.assertEqual(
+                registry.invoke("agent.list_folder", {"folder": "documents"},
+                                actor="owner", permissions=permissions),
+                ["example.txt"],
+            )
+            with self.assertRaises(PermissionError):
+                registry.invoke("agent.list_folder", {"folder": ".."},
+                                actor="owner", permissions=permissions)
+            with self.assertRaises(PermissionError):
+                registry.invoke("agent.system_info", {}, actor="owner", permissions=permissions)
+            self.assertEqual(registry.invoke("agent.system_info", {}, actor="owner",
+                                             permissions={"agent:system:read"})["system"],
+                             platform.system())
+            self.assertEqual([event[2] for event in audit],
+                             ["authorized", "completed", "authorized", "failed", "denied",
+                              "authorized", "completed"])
+            self.assertTrue(all(len(event) == 3 for event in audit))
+
+    def test_connector_does_not_execute_without_permission_or_audit(self):
+        calls = []
+        operations = {"example": Operation("example:read", calls.append)}
+
+        def unavailable(*event):
+            raise OSError("journal indisponible")
+
+        registry = Connectors(operations, unavailable)
+        with self.assertRaises(OSError):
+            registry.invoke("example", {}, actor="owner", permissions={"example:read"})
+        self.assertEqual(calls, [])
+
+    def test_maintenance_checks_scope_and_regressions(self):
+        baseline = Evaluation(True, True, 40, 10)
+        safe = Evaluation(True, True, 35, 10)
+        self.assertTrue(review(safe, baseline, affected_areas={"display"},
+                               allowed_areas={"display"})["ready_for_review"])
+        unsafe = Evaluation(True, False, 45, 11)
+        result = review(unsafe, baseline, affected_areas={"permissions"}, allowed_areas={"display"})
+        self.assertFalse(result["ready_for_review"])
+        self.assertEqual(len(result["reasons"]), 4)
+
+    def test_notification_quiet_hours_and_driving(self):
+        from datetime import datetime, timezone
+        from jarvis.server.notifications import channels
+
+        night = datetime(2026, 7, 10, 21, 0, tzinfo=timezone.utc)
+        morning = datetime(2026, 7, 11, 5, 0, tzinfo=timezone.utc)
+        self.assertEqual(channels(1, "drive", night), ("inbox",))
+        self.assertEqual(channels(0, "normal", night), ("inbox",))
+        self.assertEqual(channels(0, "normal", night, critical_allowed=True), ("inbox", "push"))
+        self.assertEqual(channels(1, "drive", morning), ("inbox", "voice"))
