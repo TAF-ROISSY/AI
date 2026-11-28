@@ -20,7 +20,7 @@ L’audit a aussi relevé le stockage de clés côté navigateur, l’emprunt po
 | 004 C · GPT, Claude, Gemini | Diagnostic Claude côté client et noyau de routage testé avec des adaptateurs simulés. Raccorder et tester les trois fournisseurs. |
 | 005 D · Mémoire locale | Mémoire textuelle SQLite testée localement. Raccorder le serveur, définir le cycle de conservation et identifier l’hôte privé permanent. |
 | 006 D · Autonomie | Le client affiche des confirmations d’actions. Vérifier les règles d’autorisation, la traçabilité et la gestion des opérations répétées sur le serveur. |
-| 007 C · TAF | Le client intègre la connexion TAF OPS. Tester avec un compte habilité et inventorier les autres applications autorisées. |
+| 007 C · TAF | Connecteur sortant propriétaire en lecture, testé sur réponses simulées. L’intégration historique côté client préexistait. L’authentification AWS, la couverture complète et les accès réels aux données restent à vérifier. |
 | 008 C · Secrétaire exécutif | Le diagnostic distingue désormais les états annoncés par le serveur et les statuts indisponibles. Vérifier Outlook, iCloud, Microsoft To Do et les agendas avec les autorisations appropriées. |
 | 009 C · Agents Mac et Windows | Agent local limité aux informations système et à la liste de dossiers configurés. Tester sur Windows et ajouter l’enrôlement et le transport authentifié. |
 | 010 C · MCP et API | Registre d’opérations avec contrôle des droits et audit testé. Les transports MCP et REST et le raccordement des services restent à faire. |
