@@ -18,13 +18,13 @@ L’audit a aussi relevé le stockage de clés côté navigateur, l’emprunt po
 | 002 C · Multiplateforme | Application web installable existante et cache corrigé. Tester l’installation et le parcours hors ligne sur Mac, Windows, iPhone et iPad. |
 | 003 C · Voix et conduite | Interruption au toucher renforcée et mode conduite à réponses courtes disponible. Tester les vrais périphériques audio et le parcours mains libres à l’arrêt. L’interruption par la voix reste à développer. |
 | 004 C · GPT, Claude, Gemini | Diagnostic Claude côté client et noyau de routage testé avec des adaptateurs simulés. Raccorder et tester les trois fournisseurs. |
-| 005 D · Mémoire locale | Mémoire textuelle SQLite testée localement. Raccorder le serveur, définir le cycle de conservation et identifier l’hôte privé permanent. |
-| 006 D · Autonomie | Le client affiche des confirmations d’actions. Vérifier les règles d’autorisation, la traçabilité et la gestion des opérations répétées sur le serveur. |
+| 005 D · Mémoire locale | Mémoire textuelle SQLite et import JSON, Markdown ou texte testés localement. Raccorder le serveur, définir le cycle de conservation et identifier l’hôte privé permanent. |
+| 006 D · Autonomie | Rappels persistants dans la recette locale. Le client affiche aussi des confirmations d’actions. Vérifier les règles d’autorisation, la traçabilité et la gestion des opérations répétées sur le serveur. |
 | 007 C · TAF | Connecteur sortant propriétaire en lecture, testé sur réponses simulées. L’intégration historique côté client préexistait. L’authentification AWS, la couverture complète et les accès réels aux données restent à vérifier. |
 | 008 C · Secrétaire exécutif | Le diagnostic distingue désormais les états annoncés par le serveur et les statuts indisponibles. Vérifier Outlook, iCloud, Microsoft To Do et les agendas avec les autorisations appropriées. |
 | 009 C · Agents Mac et Windows | Agent local limité aux informations système et à la liste de dossiers configurés. Tester sur Windows et ajouter l’enrôlement et le transport authentifié. |
 | 010 C · MCP et API | Registre d’opérations avec contrôle des droits et audit testé. Les transports MCP et REST et le raccordement des services restent à faire. |
-| 011 C · Alertes contextuelles | Règles de priorité et de modes testées, notamment en conduite et de 23 h à 7 h à Paris. La livraison et la lecture synchronisée restent à raccorder. |
+| 011 C · Alertes contextuelles | Fil de rappels persistant et règles de priorité et de modes testées, notamment en conduite et de 23 h à 7 h à Paris. La livraison et la lecture synchronisée restent à raccorder. |
 | 012 D · Auto-amélioration | Évaluation testée du périmètre, des contrôles, du coût et de la latence. La collecte des mesures et l’application des évolutions restent à intégrer. |
 | 013 C · Sécurité adaptative | Cache et réessais des actions corrigés. L’audit des secrets côté client et des permissions serveur reste ouvert. |
 | 014 C · Supervision | Plafonds demandés de 20 € par mois pour l’IA et de 2 € pour les premiers tests. Registre SQLite testé en local. Son raccordement au serveur et la mesure des frais réels restent à faire. Dépenses IA engagées pendant cet audit : 0 €. |

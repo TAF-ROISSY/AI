@@ -16,3 +16,15 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m jarvis.server.preview --database "$preview_
 ```
 
 Ouvrir `http://127.0.0.1:8765/jarvis/`. Dans les réglages, saisir `http://127.0.0.1:8765` comme adresse du serveur et utiliser la clé de recette créée par la commande. Le diagnostic signale l'absence de Claude. Fermer les réglages après avoir enregistré. Essayer `/noter Rendez-vous jeudi` puis `/chercher jeudi` avec la saisie texte. Pour vérifier la persistance, redémarrer le module avec la même base et la même clé.
+
+### Rappels et fil local
+
+Dans le dialogue de recette, saisir `/rappel 5 Appeler le cabinet`, puis `/missions`. À l'échéance, le rappel devient visible dans `/alertes`. Le serveur local traite les rappels toutes les deux secondes lorsqu'il est lancé. Au redémarrage sur la même base, il reprend les rappels arrivés à échéance. Utiliser `/alerte-lue ID` ou `/annuler-rappel ID` avec la référence affichée.
+
+### Import de mémoire
+
+Importer du Markdown ou du texte UTF-8 en précisant une provenance. Le format JSON est une liste d'objets `{"text":"…","source":"…"}`. Les mêmes textes et sources sont dédupliqués dans l'univers choisi.
+
+```sh
+python3 -m jarvis.server.import_memory --database /chemin/prive/memory.sqlite --realm personal --source "Export Claude" notes.md
+```

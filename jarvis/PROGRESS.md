@@ -15,3 +15,5 @@ Les modules JAR-009 à JAR-012 ont maintenant des composants locaux. Prochaine i
 Pour reprendre sur AWS, consulter [CLAUDE_AWS.md](CLAUDE_AWS.md). Une recette HTTP locale du client et de la mémoire est disponible.
 
 Le connecteur serveur TAF OPS se trouve dans `server/taf_ops.py`. Le prochain jalon est de le raccorder aux sessions AWS vérifiées et de vérifier le périmètre métier autorisé en recette. Voir [CLAUDE_AWS.md](CLAUDE_AWS.md).
+
+Missions locales et alertes : `server/missions.py` et commandes dans la recette HTTP. Les opérations externes et la livraison push restent à intégrer. Mémoire : outil d'import documenté dans [INSTALLATION.md](INSTALLATION.md).

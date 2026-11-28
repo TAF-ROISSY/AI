@@ -21,3 +21,20 @@ class MemoryTest(unittest.TestCase):
             self.assertFalse(memory.delete("personal", item_id))
             self.assertTrue(memory.delete("work", item_id))
             self.assertEqual(memory.search("work"), [])
+
+    def test_import_keeps_provenance_and_rejects_partial_batch(self):
+        from jarvis.server.import_memory import import_file
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory)
+            database = path / "memory.sqlite"
+            file = path / "notes.json"
+            file.write_text('[{"text":"Note","source":"Claude"},{"text":"","source":"ChatGPT"}]')
+            with self.assertRaises(ValueError):
+                import_file(database, "personal", file)
+            self.assertEqual(Memory(database).search("personal"), [])
+            file.write_text('[{"text":"Note","source":"Claude"}]')
+            self.assertEqual(import_file(database, "personal", file), 1)
+            self.assertEqual(import_file(database, "personal", file), 0)
+            self.assertEqual(Memory(database).search("personal")[0]["source"], "Claude")
+            self.assertEqual(Memory(database).search("work"), [])

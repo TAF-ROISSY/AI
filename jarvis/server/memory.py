@@ -36,6 +36,27 @@ class Memory:
             """, (realm, body, source))
             return cursor.rowcount == 1
 
+    def import_notes(self, realm, notes):
+        """Valide l'ensemble avant toute écriture et conserve les provenances."""
+        self._check_realm(realm)
+        rows = []
+        for note in notes:
+            if not isinstance(note, dict) or set(note) != {"text", "source"}:
+                raise ValueError("Chaque note doit contenir text et source")
+            body, source = note["text"], note["source"]
+            if (not isinstance(body, str) or not isinstance(source, str)
+                    or not 1 <= len(body.strip()) <= 20000 or not 1 <= len(source.strip()) <= 200):
+                raise ValueError("Note ou provenance invalide")
+            rows.append((realm, body.strip(), source.strip()))
+            if len(rows) > 1000:
+                raise ValueError("Import limité à 1000 notes")
+        with closing(sqlite3.connect(self.path)) as db, db:
+            cursor = db.executemany("""
+                INSERT INTO memory (realm, body, source) VALUES (?, ?, ?)
+                ON CONFLICT (realm, body, source) DO NOTHING
+            """, rows)
+            return cursor.rowcount
+
     def search(self, realm, query="", *, limit=20):
         self._check_realm(realm)
         if type(limit) is not int or not 1 <= limit <= 100:
