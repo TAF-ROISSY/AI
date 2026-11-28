@@ -1,0 +1,81 @@
+"""Registre local de réservations IA. Les montants sont en centimes d'euro."""
+
+from contextlib import contextmanager
+import sqlite3
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+
+class BudgetExceeded(Exception):
+    """Le coût maximal de l'appel dépasserait le plafond."""
+
+
+class Budget:
+    MONTHLY_LIMIT = 2_000
+    TEST_LIMIT = 200
+
+    def __init__(self, path):
+        self.path = path
+        with self._connect() as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS ai_usage (
+                    request_id TEXT PRIMARY KEY,
+                    month TEXT NOT NULL,
+                    is_test INTEGER NOT NULL,
+                    reserved INTEGER NOT NULL,
+                    charged INTEGER
+                )
+            """)
+
+    @contextmanager
+    def _connect(self):
+        db = sqlite3.connect(self.path, isolation_level=None)
+        try:
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                yield db
+        finally:
+            db.close()
+
+    def reserve(self, request_id, maximum, *, is_test=False):
+        """Réserver avant tout appel externe. False interdit un deuxième appel."""
+        if not isinstance(request_id, str) or not request_id.strip():
+            raise ValueError("Identifiant de requête manquant")
+        if type(maximum) is not int or maximum <= 0:
+            raise ValueError("Réservation positive en centimes requise")
+        month = datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m")
+        with self._connect() as db:
+            if db.execute("SELECT 1 FROM ai_usage WHERE request_id = ?", (request_id,)).fetchone():
+                return False
+            monthly = db.execute("""
+                SELECT COALESCE(SUM(COALESCE(charged, reserved)), 0)
+                FROM ai_usage WHERE month = ?
+            """, (month,)).fetchone()[0]
+            if monthly + maximum > self.MONTHLY_LIMIT:
+                raise BudgetExceeded("Plafond IA mensuel atteint")
+            if is_test:
+                testing = db.execute("""
+                    SELECT COALESCE(SUM(COALESCE(charged, reserved)), 0)
+                    FROM ai_usage WHERE is_test = 1
+                """).fetchone()[0]
+                if testing + maximum > self.TEST_LIMIT:
+                    raise BudgetExceeded("Plafond des premiers tests atteint")
+            db.execute("INSERT INTO ai_usage VALUES (?, ?, ?, ?, NULL)",
+                       (request_id, month, int(is_test), maximum))
+        return True
+
+    def settle(self, request_id, charged):
+        """Comptabiliser le coût confirmé. Un résultat incertain reste réservé."""
+        if type(charged) is not int or charged < 0:
+            raise ValueError("Coût positif ou nul en centimes requis")
+        with self._connect() as db:
+            row = db.execute("""
+                SELECT reserved, charged FROM ai_usage WHERE request_id = ?
+            """, (request_id,)).fetchone()
+            if row is None:
+                raise KeyError(request_id)
+            reserved, previous = row
+            if previous is not None and previous != charged:
+                raise ValueError("Coût déjà comptabilisé")
+            db.execute("UPDATE ai_usage SET charged = ? WHERE request_id = ?", (charged, request_id))
+        return charged <= reserved
