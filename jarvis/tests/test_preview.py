@@ -42,10 +42,14 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(private.exception.code, 404)
                 result = json.loads(request(base, "/api/v1/chat", "/noter Point Claude"))
                 self.assertEqual(result["reply"], "Note enregistrée.")
+                result = json.loads(request(base, "/api/v1/chat", "/rappel 0 Rappel de recette"))
+                self.assertIn("Rappel planifié.", result["reply"])
 
             def read(base):
                 result = json.loads(request(base, "/api/v1/chat", "/chercher claude"))
                 self.assertEqual(result["reply"], "Point Claude")
+                result = json.loads(request(base, "/api/v1/chat", "/alertes"))
+                self.assertIn("Rappel de recette", result["reply"])
 
             run(write)
             run(read)

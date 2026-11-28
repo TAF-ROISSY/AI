@@ -1,0 +1,33 @@
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from jarvis.server.missions import Missions
+
+
+class MissionsTest(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "store.sqlite"
+        self.store = Missions(self.path)
+
+    def test_priorities_persistence_and_read_receipt(self):
+        low = self.store.schedule("Plus tard", 100, 3)
+        high = self.store.schedule("Urgent", 100, 0)
+        self.assertEqual(self.store.tick(99), 0)
+        restarted = Missions(self.path)
+        self.assertEqual(restarted.tick(100, limit=1), 1)
+        self.assertEqual([row["id"] for row in restarted.list(inbox=True)], [high])
+        self.assertTrue(restarted.mark_read(high, 101))
+        self.assertEqual(restarted.list(inbox=True), [])
+        self.assertTrue(restarted.cancel(low))
+        self.assertEqual(restarted.tick(102), 0)
+        self.assertFalse(restarted.cancel(high))
+
+    def test_concurrent_workers_do_not_complete_a_mission_twice(self):
+        self.store.schedule("Rappel unique", 100)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(self.store.tick, [100, 100])), [0, 1])
+        self.assertEqual(len(self.store.list(inbox=True)), 1)

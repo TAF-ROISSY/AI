@@ -5,10 +5,13 @@ import hmac
 import json
 import os
 import secrets
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .memory import Memory
+from .mission_commands import handle
+from .missions import Missions
 
 APP = Path(__file__).resolve().parents[1]
 ASSETS = {
@@ -90,7 +93,9 @@ class Preview(BaseHTTPRequestHandler):
             matches = self.server.memory.search("personal", argument, limit=5)
             reply = "\n".join(item["body"] for item in matches) or "Aucune note trouvée."
         else:
-            reply = "Recette locale : utilisez /noter suivi du texte, ou /chercher suivi d’un mot."
+            reply = handle(self.server.missions, command, argument, int(time.time()))
+            if reply is None:
+                reply = "Recette locale : /noter TEXTE, /chercher MOT, /rappel MINUTES TEXTE, /missions ou /alertes."
         self.send_json(200, {"reply": reply, "speech": reply, "steps": 1, "model": "RECETTE LOCALE",
                              "session_id": str(secrets.token_hex(16))})
 
@@ -103,9 +108,11 @@ def make_server(port, key, database):
     if not key:
         raise ValueError("Clé de recette requise")
     memory = Memory(database)
+    missions = Missions(database)
     server = ThreadingHTTPServer(("127.0.0.1", port), Preview)
     server.key = key.encode("utf-8")
     server.memory = memory
+    server.missions = missions
     return server
 
 
@@ -119,7 +126,8 @@ def main():
         parser.error("Définir JARVIS_PREVIEW_KEY avant le démarrage")
     with make_server(args.port, key, args.database) as server:
         print(f"http://127.0.0.1:{server.server_port}/jarvis/", flush=True)
-        server.serve_forever()
+        server.service_actions = lambda: server.missions.tick(int(time.time()))
+        server.serve_forever(poll_interval=2)
 
 
 if __name__ == "__main__":
