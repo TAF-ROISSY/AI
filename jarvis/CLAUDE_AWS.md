@@ -17,3 +17,9 @@ Dépôt `TAF-ROISSY/AI`, branche `codex/jarvis-evolution`, dossier `jarvis/`. Co
 5. Tester la voix, les connecteurs externes et la révocation des accès en recette. Consigner appareil, révision, compte de recette et résultat. Préparer le retour arrière vers la révision AWS précédente. Attendre l'accord du propriétaire avant la production.
 
 Poursuivre à partir de [PROGRESS.md](PROGRESS.md), [ARCHITECTURE.md](ARCHITECTURE.md) et [TEST_REPORT.md](TEST_REPORT.md).
+
+## Accès propriétaire et intégration TAF OPS
+
+JARVIS est personnel. Seule l'identité de Christophe, liée à un identifiant stable de son fournisseur d'identité, doit pouvoir ouvrir une session ou utiliser ses API sur AWS. Appliquer ce contrôle côté serveur sur chaque route avant de rendre l'instance accessible. La clé de recette locale n'est pas un contrôle d'identité de production.
+
+Pour les tâches TAF, le serveur privé JARVIS appelle les API métier TAF OPS avec une identité autorisée et le périmètre professionnel complet attribué à Christophe. Vérifier ces habilitations avec le responsable du serveur et respecter les validations des opérations sensibles. Conserver les secrets du connecteur sur l'hôte privé. TAF OPS ne reçoit aucun accès à JARVIS et ne contient ni interface, ni route, ni lien vers le service personnel. Le module TAF OPS proposé précédemment est abandonné.
