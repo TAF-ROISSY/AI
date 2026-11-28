@@ -22,10 +22,10 @@ L’audit a aussi relevé le stockage de clés côté navigateur, l’emprunt po
 | 006 D · Autonomie | Le client affiche des confirmations d’actions. Vérifier les règles d’autorisation, la traçabilité et la gestion des opérations répétées sur le serveur. |
 | 007 C · TAF | Le client intègre la connexion TAF OPS. Tester avec un compte habilité et inventorier les autres applications autorisées. |
 | 008 C · Secrétaire exécutif | Le diagnostic distingue désormais les états annoncés par le serveur et les statuts indisponibles. Vérifier Outlook, iCloud, Microsoft To Do et les agendas avec les autorisations appropriées. |
-| 009 C · Agents Mac et Windows | Définir et tester les opérations autorisées sur deux appareils de recette. |
-| 010 C · MCP et API | Inventorier les API existantes et leurs permissions. Définir les connecteurs MCP et tester l’isolation des accès. |
-| 011 C · Alertes contextuelles | Le suivi de rapports dans l’interface existe. Les alertes contextuelles et la livraison en arrière-plan restent à implémenter. |
-| 012 D · Auto-amélioration | Définir le périmètre des changements mineurs, les validations et le retour arrière avant toute activation. |
+| 009 C · Agents Mac et Windows | Agent local limité aux informations système et à la liste de dossiers configurés. Tester sur Windows et ajouter l’enrôlement et le transport authentifié. |
+| 010 C · MCP et API | Registre d’opérations avec contrôle des droits et audit testé. Les transports MCP et REST et le raccordement des services restent à faire. |
+| 011 C · Alertes contextuelles | Règles de priorité et de modes testées, notamment en conduite et de 23 h à 7 h à Paris. La livraison et la lecture synchronisée restent à raccorder. |
+| 012 D · Auto-amélioration | Évaluation testée du périmètre, des contrôles, du coût et de la latence. La collecte des mesures et l’application des évolutions restent à intégrer. |
 | 013 C · Sécurité adaptative | Cache et réessais des actions corrigés. L’audit des secrets côté client et des permissions serveur reste ouvert. |
 | 014 C · Supervision | Plafonds demandés de 20 € par mois pour l’IA et de 2 € pour les premiers tests. Registre SQLite testé en local. Son raccordement au serveur et la mesure des frais réels restent à faire. Dépenses IA engagées pendant cet audit : 0 €. |
 | 015 C · Déploiement progressif | Branche dédiée, vérification reproductible et procédure de recette ci-dessous. La mise en service reste à effectuer. |

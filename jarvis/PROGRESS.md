@@ -9,3 +9,5 @@ Branche `codex/jarvis-evolution`. Après récupération, exécuter `sh jarvis/te
 | Tous les modules | La matrice et les critères de recette sont dans [README.md](README.md). Les pourcentages de livraison globale restent à déterminer après définition d'une recette complète par module. |
 
 Reprendre en priorité l'identification du serveur historique et le contrat d'authentification. Raccorder ensuite la sélection des routes et la persistance des données à des sessions autorisées. Voir [BLOCKERS.md](BLOCKERS.md) pour les dépendances de recette.
+
+Les modules JAR-009 à JAR-012 ont maintenant des composants locaux. Prochaine intégration : ajouter un transport authentifié avec enrôlement et révocation de l’agent, puis raccorder le registre aux transports REST et MCP. Tester l’agent sur Windows et relier les règles d’alerte à un canal de recette. La mise en production attend la validation du propriétaire.
