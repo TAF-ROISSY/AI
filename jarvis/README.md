@@ -1,6 +1,6 @@
 # JARVIS
 
-Application web installable en français. Le dépôt contient le client JARVIS et un composant budgétaire autonome. Le serveur configuré dans les réglages fournit notamment les routes de dialogue, de synthèse et de transcription, ainsi que les connecteurs. Son code et son mode de déploiement restent à identifier.
+Application web installable en français. Le dépôt contient le client JARVIS et des composants autonomes pour le budget, la mémoire et le routage. Le serveur configuré dans les réglages fournit notamment les routes de dialogue, de synthèse et de transcription, ainsi que les connecteurs. Son code et son mode de déploiement restent à identifier.
 
 ## Audit initial et recette
 
@@ -17,8 +17,8 @@ L’audit a aussi relevé le stockage de clés côté navigateur, l’emprunt po
 | 001 D · Signature | Réacteur animé et enveloppe audio existants. Valider le rendu du réacteur, les états et la réduction des animations sur les appareils ciblés. |
 | 002 C · Multiplateforme | Application web installable existante et cache corrigé. Tester l’installation et le parcours hors ligne sur Mac, Windows, iPhone et iPad. |
 | 003 C · Voix et conduite | Interruption au toucher renforcée et mode conduite à réponses courtes disponible. Tester les vrais périphériques audio et le parcours mains libres à l’arrêt. L’interruption par la voix reste à développer. |
-| 004 C · GPT, Claude, Gemini | Diagnostic Claude côté client. Retrouver le serveur, définir le routage et tester les trois fournisseurs dans le budget autorisé. |
-| 005 D · Mémoire locale | Identifier l’hôte privé permanent. Définir la persistance, la restauration et les règles de conservation. |
+| 004 C · GPT, Claude, Gemini | Diagnostic Claude côté client et noyau de routage testé avec des adaptateurs simulés. Raccorder et tester les trois fournisseurs. |
+| 005 D · Mémoire locale | Mémoire textuelle SQLite testée localement. Raccorder le serveur, définir le cycle de conservation et identifier l’hôte privé permanent. |
 | 006 D · Autonomie | Le client affiche des confirmations d’actions. Vérifier les règles d’autorisation, la traçabilité et la gestion des opérations répétées sur le serveur. |
 | 007 C · TAF | Le client intègre la connexion TAF OPS. Tester avec un compte habilité et inventorier les autres applications autorisées. |
 | 008 C · Secrétaire exécutif | Le diagnostic distingue désormais les états annoncés par le serveur et les statuts indisponibles. Vérifier Outlook, iCloud, Microsoft To Do et les agendas avec les autorisations appropriées. |
@@ -38,7 +38,7 @@ Depuis la racine du dépôt, avec Node.js :
 sh jarvis/tests/check.sh
 ```
 
-La suite couvre l’isolation du cache, l’interruption de la synthèse et le dialogue en mode conduite avec des doubles de navigateur. Trois tests Python utilisent une véritable base SQLite temporaire pour couvrir le plafond de test, la déduplication persistante, les appels concurrents et la comptabilisation d’un dépassement confirmé.
+La suite couvre l’isolation du cache, l’interruption de la synthèse et le dialogue en mode conduite avec des doubles de navigateur. Les tests Python utilisent une véritable base SQLite temporaire pour couvrir le plafond de test, la déduplication persistante, les appels concurrents et la comptabilisation d’un dépassement confirmé.
 
 ## Intégration du registre budgétaire
 
@@ -53,4 +53,6 @@ Les appels payants restent à raccorder. Le plafond de test est cumulé et les t
 3. Relever le commit de production et sauvegarder les données du serveur avant chaque lot. Valider un appareil et un compte à la fois.
 4. En cas de régression, republier le commit précédent. Utiliser un nouveau numéro de cache si la page ou le service worker est modifié pendant le retour arrière. Conserver la comptabilité des appels déjà engagés.
 
-Aucun composant tiers n’a été ajouté. Avant une réutilisation open source, relever le dépôt, la version, la licence, l’activité de maintenance, les dépendances et les accès aux données. La liste des douze projets évoqués n’apparaît pas dans l’historique récupéré.
+Aucun composant tiers n’a été ajouté. Avant une réutilisation open source, relever le dépôt, la version, la licence, l’activité de maintenance, les dépendances et les accès aux données. La disponibilité des douze références fournies figure dans [OPEN_SOURCE_AUDIT.md](OPEN_SOURCE_AUDIT.md).
+
+Voir le [point de reprise](PROGRESS.md), l’[architecture](ARCHITECTURE.md) et le [rapport de tests](TEST_REPORT.md).

@@ -1,0 +1,11 @@
+# Point de reprise
+
+Branche `codex/jarvis-evolution`. Après récupération, exécuter `sh jarvis/tests/check.sh`. Les nouveaux composants SQLite et le routeur sont exécutables dans les tests et distincts du serveur historique.
+
+| Périmètre | Critères couverts |
+| --- | --- |
+| Mémoire | 4/4 critères du lot local vérifiés : persistance, cloisonnement logique, recherche textuelle, suppression avec provenance capturée. Ce lot ne couvre ni la recherche sémantique ni la mise en service. |
+| Routage | 3/3 critères du lot simulé vérifiés : filtrage par univers, basculement, conservation du coût réservé après un résultat incertain. Aucun fournisseur réel raccordé. |
+| Tous les modules | La matrice et les critères de recette sont dans [README.md](README.md). Les pourcentages de livraison globale restent à déterminer après définition d'une recette complète par module. |
+
+Reprendre en priorité l'identification du serveur historique et le contrat d'authentification. Raccorder ensuite la sélection des routes et la persistance des données à des sessions autorisées. Voir [BLOCKERS.md](BLOCKERS.md) pour les dépendances de recette.
