@@ -77,3 +77,29 @@ test("une réponse de synthèse arrivée après interruption ne déclenche aucun
   await speaking;
   assert.equal(playCount, 0);
 });
+
+test("le mode conduite ignore la saisie et attend un ordre vocal", async () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const dialog = source.slice(source.indexOf("  const STOP_WORDS"), source.indexOf("  // ================= voix"));
+  const requests = [];
+  const speech = [];
+  const scope = {
+    convMode: "drive", voiceMode: () => true, busy: false, handsFree: false,
+    send: {}, input: { value: "" }, store: { get() {}, set() {} },
+    setMode() {}, add() {}, el() {}, esc: (text) => text, autosize() {}, botMessage() {},
+    api: async (...args) => {
+      requests.push(args);
+      return { reply: "Bonjour", pending_actions: [{}] };
+    },
+    personalContext: () => assert.fail("contexte personnel transmis en mode conduite"),
+    speak: (text) => speech.push(text),
+  };
+  vm.createContext(scope);
+  vm.runInContext(dialog, scope);
+  await scope.ask("Message écrit");
+  assert.equal(requests.length, 0);
+  await scope.ask("Question vocale", true);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0][1].body.mode, "voice");
+  assert.equal(speech[0], "Une action attend votre validation à l’arrêt. Bonjour");
+});

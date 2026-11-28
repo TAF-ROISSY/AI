@@ -118,6 +118,8 @@ textarea::placeholder{color:var(--muted);letter-spacing:1px}
 .seg{display:flex;border:1px solid var(--line)}
 .seg button{font:700 11px "Orbitron";letter-spacing:2px;padding:8px 12px;color:var(--muted)}
 .seg button.on{color:var(--bg0);background:var(--cyan);box-shadow:0 0 14px rgba(56,225,255,.5)}
+.app.driving #feed,.app.driving #input,.app.driving #send,.app.driving .chip{display:none}
+.app.driving #mic{width:64px;height:64px;margin:auto}
 .app.voice .bar textarea::placeholder{color:var(--cyan)}
 /* réglages */
 dialog{border:1px solid var(--line);background:rgba(3,16,30,.96);color:var(--text);width:min(94vw,480px);
@@ -184,6 +186,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <div class="opts">
       <div class="seg" role="radiogroup" aria-label="Mode de conversation">
         <button id="modeVoice" role="radio">🎙 VOCAL</button><button id="modeText" role="radio">⌨ ÉCRIT</button>
+        <button id="modeDrive" role="radio" aria-label="Mode conduite">CONDUITE</button>
       </div>
       <span id="modelInfo"></span>
     </div>
@@ -633,7 +636,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     meta.appendChild(sp); p.appendChild(meta);
     requestAnimationFrame(() => (feed.scrollTop = feed.scrollHeight));
     // mode vocal : lu dès qu'il est prêt, si Jarvis n'est pas déjà en train d'écouter ou de parler
-    if (convMode === "voice" && !busy && !recState && R.mode === "idle") speak(r.speech || "Votre rapport est prêt.");
+    if (voiceMode() && !busy && !recState && R.mode === "idle") speak(convMode === "drive" ? "Votre rapport est prêt." : r.speech || "Votre rapport est prêt.");
   }
 
   function actionCard(a) {
@@ -659,12 +662,12 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   // ================= dialogue =================
   const STOP_WORDS = /^(stop|arr[êe]te|c'?est tout|merci,? c'?est tout|termin[ée]|fin de (la )?conversation|au revoir|bonne nuit)[\s.!]*$/i;
   function continueConversation() {  // mode vocal : on rouvre le micro après la réponse
-    if (convMode !== "voice" || !handsFree) return;
-    setTimeout(() => { if (convMode === "voice" && handsFree && !busy && !recState) startServerRecording(true); }, 350);
+    if (!voiceMode() || !handsFree) return;
+    setTimeout(() => { if (voiceMode() && handsFree && !busy && !recState) startServerRecording(true); }, 350);
   }
   async function ask(text, fromVoice = false) {
-    text = text.trim(); if (!text || busy) return;
-    if (convMode === "voice" && STOP_WORDS.test(text)) {
+    text = text.trim(); if (!text || busy || (convMode === "drive" && !fromVoice)) return;
+    if (voiceMode() && STOP_WORDS.test(text)) {
       handsFree = false; input.value = ""; autosize();
       add(el("me", esc(text))); speak("Très bien. Je reste à votre disposition."); return;
     }
@@ -674,14 +677,19 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     try {
       const data = await api("/api/v1/chat", { method: "POST", body: {
         message: text, session_id: store.get("session") || undefined, mode: fromVoice ? "voice" : "text",
-        personal_context: personalContext(text) } });
+        personal_context: convMode === "drive" ? undefined : personalContext(text) } });
       store.set("session", data.session_id);
       botMessage(data);
-      if (convMode === "voice") speak(data.speech || data.reply, continueConversation); else setMode("idle");
+      if (voiceMode()) {
+        const reply = (data.speech || data.reply || "").trim();
+        const summary = reply.length > 320 ? reply.slice(0, 320).replace(/\s+\S*$/, "") + "…" : reply;
+        const drivingReply = data.pending_actions?.length ? "Une action attend votre validation à l’arrêt. " : "";
+        speak(convMode === "drive" ? drivingReply + summary : reply, continueConversation);
+      } else setMode("idle");
     } catch (e) {
       add(el("panel err", `<div class="body">${esc(e.message)}</div>`));
       setMode("error"); setTimeout(() => R.mode === "error" && setMode("idle"), 2500);
-      if (convMode === "voice") { handsFree = false; speak(e.message); }
+      if (voiceMode()) { handsFree = false; speak(convMode === "drive" ? "La demande a échoué." : e.message); }
     } finally { busy = false; send.disabled = !input.value.trim(); }
   }
 
@@ -795,7 +803,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     setTimeout(() => R.mode === "error" && setMode("idle"), 2500); }
   // ---- Écoute via le serveur (Amazon Transcribe) : fonctionne aussi depuis l'écran d'accueil ----
   const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-  const useServerSTT = () => convMode === "voice" || store.get("stt") === "server" || standalone || !Rec;
+  const useServerSTT = () => voiceMode() || store.get("stt") === "server" || standalone || !Rec;
   let recState = null;
   function toWav(chunks, inRate) {
     const total = chunks.reduce((n, c) => n + c.length, 0), ratio = inRate / 16000;
@@ -824,7 +832,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   }
   async function startServerRecording(auto = false) {
     if (!auto) unlockAudio();  // geste utilisateur : débloque aussi la lecture de la réponse vocale
-    if (convMode === "voice") handsFree = true;
+    if (voiceMode()) handsFree = true;
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true,
@@ -873,9 +881,9 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
         headers: { "X-Jarvis-Key": key, "Content-Type": "audio/wav" }, body: toWav(r.chunks, rate) }, 2);
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.detail || "HTTP " + res.status);
-      input.placeholder = convMode === "voice" ? "Mode vocal : touchez le réacteur et parlez" : "Votre demande, monsieur ?";
+      input.placeholder = voiceMode() ? "Mode vocal : touchez le réacteur et parlez" : "Votre demande, monsieur ?";
       if (!d.text) {
-        if (convMode === "voice") { speak("Pardon, je n'ai pas compris. Pouvez-vous répéter ?", continueConversation); return; }
+        if (voiceMode()) { speak("Pardon, je n'ai pas compris. Pouvez-vous répéter ?", continueConversation); return; }
         micError("Je n’ai pas compris, peux-tu répéter ?"); return;
       }
       input.value = d.text; autosize(); ask(d.text, true);
@@ -924,18 +932,25 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(input.value); } });
   send.onclick = () => ask(input.value);
   document.querySelectorAll(".chip").forEach((c) => (c.onclick = () => ask(c.textContent)));
-  // Mode de la session : « voice » = mains libres (réponse lue + micro rouvert automatiquement)
-  let convMode = store.get("mode") || "text", handsFree = false;
-  function setConvMode(m) {
-    convMode = m; store.set("mode", m);
-    $("modeVoice").classList.toggle("on", m === "voice"); $("modeText").classList.toggle("on", m === "text");
-    $("modeVoice").setAttribute("aria-checked", m === "voice"); $("modeText").setAttribute("aria-checked", m === "text");
-    app.classList.toggle("voice", m === "voice");
-    input.placeholder = m === "voice" ? "Mode vocal : touchez le réacteur et parlez" : "Votre demande, monsieur ?";
-    if (m === "text") { handsFree = false; stopVoice(); if (recState) cancelRecording(); }
+  const modes = { voice: "modeVoice", text: "modeText", drive: "modeDrive" };
+  const savedMode = store.get("mode");
+  let convMode = savedMode === "voice" ? "voice" : "text", handsFree = false;
+  const voiceMode = () => convMode !== "text";
+  function setConvMode(mode) {
+    convMode = mode;
+    if (mode !== "drive") store.set("mode", mode);
+    for (const [value, id] of Object.entries(modes)) {
+      $(id).classList.toggle("on", mode === value);
+      $(id).setAttribute("aria-checked", mode === value);
+    }
+    app.classList.toggle("voice", voiceMode());
+    app.classList.toggle("driving", mode === "drive");
+    input.placeholder = voiceMode() ? "Mode vocal : touchez le réacteur et parlez" : "Votre demande, monsieur ?";
+    if (mode === "text") { handsFree = false; stopVoice(); if (recState) cancelRecording(); }
   }
-  $("modeVoice").onclick = () => { setConvMode("voice"); unlockAudio(); };
-  $("modeText").onclick = () => setConvMode("text");
+  for (const [mode, id] of Object.entries(modes)) {
+    $(id).onclick = () => { setConvMode(mode); if (voiceMode()) unlockAudio(); };
+  }
   setConvMode(convMode);
   tracked().forEach((id) => trackReport(id));  // rapports lancés avant la fermeture de l'appli
   $("newChat").onclick = () => { stopVoice(); handsFree = false; if (recState) cancelRecording();
@@ -999,6 +1014,16 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       ["CO-PILOT", store.get("share") !== "0" && !!readLS("english_copilot_v1")]];
     $("sys").innerHTML = items.map(([n, on]) => `<span class="${on ? "on" : ""}"><i></i>${n}</span>`).join("");
   }
+  const CONNECTORS = [
+    ["outlook", "Outlook"], ["icloud", "iCloud"], ["microsoft_todo", "Microsoft To Do"],
+    ["google_calendar", "Google Agenda"], ["mcp", "MCP"], ["mac_agent", "Agent Mac"],
+    ["windows_agent", "Agent Windows"],
+  ];
+  function connectorStatus(value) {
+    if (value === true) return ["on", "actif selon le serveur"];
+    if (value === false) return ["off", "inactif selon le serveur"];
+    return ["off", "statut indisponible"];
+  }
   function showHealth(h) {
     refreshSys(h);
     const cc = h.claude_check || {};
@@ -1007,7 +1032,11 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     const chips = [
       [cc.ok ? "on" : "bad", cc.ok ? `CLAUDE OK · clé ${cc.source === "appli" ? origin : "serveur"}` : `CLAUDE : ${cc.detail || "clé à saisir"}`],
       [c.taf_ops && tafSession() ? "on" : "off", "TAF OPS" + (tafSession() ? "" : " · connexion requise")],
-      [c.outlook ? "on" : "off", "OUTLOOK"], [c.outlook || c.google_calendar ? "on" : "off", "AGENDA"], [c.web ? "on" : "off", "WEB"]];
+      [c.web ? "on" : "off", "WEB"],
+      ...CONNECTORS.map(([key, label]) => {
+        const [status, description] = connectorStatus(c[key]);
+        return [status, label + " · " + description];
+      })];
     $("status").innerHTML = `✓ Serveur en ligne (v${esc(h.version || "?")})<div class="conn">` +
       chips.map(([k, t]) => `<span class="${k}">${esc(t)}</span>`).join("") + "</div>";
   }
