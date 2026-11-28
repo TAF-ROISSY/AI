@@ -1,0 +1,126 @@
+"""Serveur HTTP de recette locale, sans dépendance ni appel externe."""
+
+import argparse
+import hmac
+import json
+import os
+import secrets
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .memory import Memory
+
+APP = Path(__file__).resolve().parents[1]
+ASSETS = {
+    "index.html": "text/html; charset=utf-8",
+    "manifest.json": "application/manifest+json",
+    "sw.js": "text/javascript; charset=utf-8",
+    **{f"icon-{size}.png": "image/png" for size in (180, 192, 512)},
+}
+
+
+class Preview(BaseHTTPRequestHandler):
+    def send_data(self, status, content, media_type):
+        self.send_response(status)
+        self.send_header("Content-Type", media_type)
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(content)
+
+    def send_json(self, status, data):
+        self.send_data(status, json.dumps(data, ensure_ascii=False).encode(), "application/json")
+
+    def authorized(self):
+        supplied = self.headers.get("X-Jarvis-Key", "").encode("utf-8")
+        if hmac.compare_digest(supplied, self.server.key):
+            return True
+        self.send_json(401, {"detail": "Clé de recette refusée"})
+        return False
+
+    def do_GET(self):
+        if self.path == "/health":
+            self.send_json(200, {"version": "recette-locale", "connectors": {}})
+            return
+        if self.path == "/api/v1/actions":
+            if self.authorized():
+                self.send_json(200, [])
+            return
+        if self.path == "/jarvis":
+            self.send_response(302)
+            self.send_header("Location", "/jarvis/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        name = "index.html" if self.path == "/jarvis/" else self.path.removeprefix("/jarvis/")
+        if self.path.startswith("/jarvis/") and name in ASSETS:
+            self.send_data(200, (APP / name).read_bytes(), ASSETS[name])
+            return
+        self.send_json(404, {"detail": "Route inconnue"})
+
+    def do_POST(self):
+        if not self.authorized():
+            return
+        if self.path == "/api/v1/claude/check":
+            self.send_json(200, {"ok": False, "detail": "Fournisseur absent en recette locale"})
+            return
+        if self.path != "/api/v1/chat":
+            self.send_json(501, {"detail": "Intégration indisponible en recette locale"})
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 16_384:
+                raise ValueError()
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data, dict) or not isinstance(data.get("message"), str):
+                raise ValueError()
+            message = data["message"].strip()
+            if not message:
+                raise ValueError()
+        except ValueError:
+            self.send_json(400, {"detail": "Message JSON invalide ou trop volumineux"})
+            return
+
+        command, _, argument = message.partition(" ")
+        if command == "/noter" and argument.strip():
+            saved = self.server.memory.remember("personal", argument, "recette locale")
+            reply = "Note enregistrée." if saved else "Cette note existe déjà."
+        elif command == "/chercher":
+            matches = self.server.memory.search("personal", argument, limit=5)
+            reply = "\n".join(item["body"] for item in matches) or "Aucune note trouvée."
+        else:
+            reply = "Recette locale : utilisez /noter suivi du texte, ou /chercher suivi d’un mot."
+        self.send_json(200, {"reply": reply, "speech": reply, "steps": 1, "model": "RECETTE LOCALE",
+                             "session_id": str(secrets.token_hex(16))})
+
+    def do_DELETE(self):
+        if self.authorized():
+            self.send_json(501, {"detail": "Les sessions distantes sont indisponibles en recette locale"})
+
+
+def make_server(port, key, database):
+    if not key:
+        raise ValueError("Clé de recette requise")
+    memory = Memory(database)
+    server = ThreadingHTTPServer(("127.0.0.1", port), Preview)
+    server.key = key.encode("utf-8")
+    server.memory = memory
+    return server
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--database", type=Path, required=True)
+    args = parser.parse_args()
+    key = os.environ.get("JARVIS_PREVIEW_KEY")
+    if not key:
+        parser.error("Définir JARVIS_PREVIEW_KEY avant le démarrage")
+    with make_server(args.port, key, args.database) as server:
+        print(f"http://127.0.0.1:{server.server_port}/jarvis/", flush=True)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

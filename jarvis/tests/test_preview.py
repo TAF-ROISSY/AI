@@ -1,0 +1,51 @@
+import json
+import threading
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from jarvis.server.preview import make_server
+
+
+class PreviewTest(unittest.TestCase):
+    def test_client_and_authenticated_persistent_memory_over_http(self):
+        with TemporaryDirectory() as directory:
+            database = Path(directory) / "memory.sqlite"
+
+            def run(action):
+                with make_server(0, "test-key", database) as server:
+                    thread = threading.Thread(target=server.serve_forever)
+                    thread.start()
+                    try:
+                        action(f"http://127.0.0.1:{server.server_port}")
+                    finally:
+                        server.shutdown()
+                        thread.join()
+
+            def request(base, path, message=None, key="test-key"):
+                body = None if message is None else json.dumps({"message": message}).encode()
+                headers = {"X-Jarvis-Key": key, "Content-Type": "application/json"}
+                with urlopen(Request(base + path, data=body, headers=headers), timeout=2) as result:
+                    return result.read()
+
+            def write(base):
+                self.assertIn(b'id="reactor"', request(base, "/jarvis/"))
+                self.assertEqual(json.loads(request(base, "/health"))["version"], "recette-locale")
+                self.assertEqual(json.loads(request(base, "/api/v1/actions")), [])
+                with self.assertRaises(HTTPError) as rejected:
+                    request(base, "/api/v1/chat", "/noter Refusée", key="bad")
+                self.assertEqual(rejected.exception.code, 401)
+                with self.assertRaises(HTTPError) as private:
+                    request(base, "/jarvis/server/preview.py")
+                self.assertEqual(private.exception.code, 404)
+                result = json.loads(request(base, "/api/v1/chat", "/noter Point Claude"))
+                self.assertEqual(result["reply"], "Note enregistrée.")
+
+            def read(base):
+                result = json.loads(request(base, "/api/v1/chat", "/chercher claude"))
+                self.assertEqual(result["reply"], "Point Claude")
+
+            run(write)
+            run(read)

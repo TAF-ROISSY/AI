@@ -11,3 +11,5 @@ Branche `codex/jarvis-evolution`. Après récupération, exécuter `sh jarvis/te
 Reprendre en priorité l'identification du serveur historique et le contrat d'authentification. Raccorder ensuite la sélection des routes et la persistance des données à des sessions autorisées. Voir [BLOCKERS.md](BLOCKERS.md) pour les dépendances de recette.
 
 Les modules JAR-009 à JAR-012 ont maintenant des composants locaux. Prochaine intégration : ajouter un transport authentifié avec enrôlement et révocation de l’agent, puis raccorder le registre aux transports REST et MCP. Tester l’agent sur Windows et relier les règles d’alerte à un canal de recette. La mise en production attend la validation du propriétaire.
+
+Pour reprendre sur AWS, consulter [CLAUDE_AWS.md](CLAUDE_AWS.md). Une recette HTTP locale du client et de la mémoire est disponible.
