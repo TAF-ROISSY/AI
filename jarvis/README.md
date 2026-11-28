@@ -1,6 +1,6 @@
 # JARVIS
 
-Application web installable en français. Le dépôt contient le client JARVIS. Le serveur configuré dans les réglages fournit notamment les routes de dialogue, de synthèse et de transcription, ainsi que les connecteurs. Son code et son mode de déploiement restent à identifier.
+Application web installable en français. Le dépôt contient le client JARVIS et un composant budgétaire autonome. Le serveur configuré dans les réglages fournit notamment les routes de dialogue, de synthèse et de transcription, ainsi que les connecteurs. Son code et son mode de déploiement restent à identifier.
 
 ## Audit initial et recette
 
@@ -16,30 +16,41 @@ L’audit a aussi relevé le stockage de clés côté navigateur, l’emprunt po
 | --- | --- |
 | 001 D · Signature | Réacteur animé et enveloppe audio existants. Valider le rendu du réacteur, les états et la réduction des animations sur les appareils ciblés. |
 | 002 C · Multiplateforme | Application web installable existante et cache corrigé. Tester l’installation et le parcours hors ligne sur Mac, Windows, iPhone et iPad. |
-| 003 C · Voix et conduite | Interruption de la synthèse au toucher renforcée. Tester les vrais périphériques audio, l’interruption à la voix et le parcours mains libres avant tout usage en conduite. |
+| 003 C · Voix et conduite | Interruption au toucher renforcée et mode conduite à réponses courtes disponible. Tester les vrais périphériques audio et le parcours mains libres à l’arrêt. L’interruption par la voix reste à développer. |
 | 004 C · GPT, Claude, Gemini | Diagnostic Claude côté client. Retrouver le serveur, définir le routage et tester les trois fournisseurs dans le budget autorisé. |
 | 005 D · Mémoire locale | Identifier l’hôte privé permanent. Définir la persistance, la restauration et les règles de conservation. |
 | 006 D · Autonomie | Le client affiche des confirmations d’actions. Vérifier les règles d’autorisation, la traçabilité et la gestion des opérations répétées sur le serveur. |
 | 007 C · TAF | Le client intègre la connexion TAF OPS. Tester avec un compte habilité et inventorier les autres applications autorisées. |
-| 008 C · Secrétaire exécutif | Le client affiche l’état Outlook et agenda fourni par le serveur. Vérifier Outlook, iCloud, Microsoft To Do et les agendas avec les autorisations appropriées. |
+| 008 C · Secrétaire exécutif | Le diagnostic distingue désormais les états annoncés par le serveur et les statuts indisponibles. Vérifier Outlook, iCloud, Microsoft To Do et les agendas avec les autorisations appropriées. |
 | 009 C · Agents Mac et Windows | Définir et tester les opérations autorisées sur deux appareils de recette. |
 | 010 C · MCP et API | Inventorier les API existantes et leurs permissions. Définir les connecteurs MCP et tester l’isolation des accès. |
 | 011 C · Alertes contextuelles | Le suivi de rapports dans l’interface existe. Les alertes contextuelles et la livraison en arrière-plan restent à implémenter. |
 | 012 D · Auto-amélioration | Définir le périmètre des changements mineurs, les validations et le retour arrière avant toute activation. |
 | 013 C · Sécurité adaptative | Cache et réessais des actions corrigés. L’audit des secrets côté client et des permissions serveur reste ouvert. |
-| 014 C · Supervision | Plafonds demandés de 20 € par mois pour l’IA et de 2 € pour les premiers tests. Comptabilisation et blocage côté serveur restent à implémenter. Dépenses IA engagées pendant cet audit : 0 €. |
-| 015 C · Déploiement progressif | Branche dédiée et tests de régression. Préparer la recette et le retour arrière avant la mise en service. |
+| 014 C · Supervision | Plafonds demandés de 20 € par mois pour l’IA et de 2 € pour les premiers tests. Registre SQLite testé en local. Son raccordement au serveur et la mesure des frais réels restent à faire. Dépenses IA engagées pendant cet audit : 0 €. |
+| 015 C · Déploiement progressif | Branche dédiée, vérification reproductible et procédure de recette ci-dessous. La mise en service reste à effectuer. |
 
 ## Vérifications reproductibles
 
 Depuis la racine du dépôt, avec Node.js :
 
 ```sh
-node --check jarvis/sw.js
-node --test jarvis/tests/regressions.test.cjs
-git diff --check
+sh jarvis/tests/check.sh
 ```
 
-Les deux tests de régression exécutent le code JavaScript du client dans Node.js avec des doubles de navigateur. Ils couvrent l’isolation du cache et une réponse de synthèse reçue après interruption. Les essais sur navigateur, appareils et services réels restent à faire.
+La suite couvre l’isolation du cache, l’interruption de la synthèse et le dialogue en mode conduite avec des doubles de navigateur. Trois tests Python utilisent une véritable base SQLite temporaire pour couvrir le plafond de test, la déduplication persistante, les appels concurrents et la comptabilisation d’un dépassement confirmé.
+
+## Intégration du registre budgétaire
+
+Le module `jarvis/server/budget.py` requiert Python 3.9 ou ultérieur avec les données de fuseau horaire Europe/Paris. L’intégrateur doit utiliser un fichier SQLite persistant sur l’hôte privé, commun à tous les processus du serveur. Appeler `reserve` avant chaque appel facturable avec une estimation maximale validée et un identifiant stable. Un retour `False` indique un doublon. `BudgetExceeded` bloque l’appel. Pour une facture connue, appeler `settle` avec le montant arrondi au centime supérieur. Une charge inconnue reste réservée. Un dépassement confirmé est comptabilisé et signalé au serveur par un retour `False`.
+
+Les appels payants restent à raccorder. Le plafond de test est cumulé et les tests comptent aussi dans le plafond mensuel. Ce module ne calcule aucun tarif fournisseur et ne couvre aucune consommation engagée en dehors du serveur.
+
+## Recette et retour arrière
+
+1. Exécuter la suite sur la révision candidate. Servir le client en HTTPS en recette et vérifier l'installation, le cache hors ligne, la voix et le passage du mode conduite au mode écrit.
+2. Sur l'hôte de recette, raccorder le budget à tous les appels payants. Vérifier les confirmations, la journalisation et les permissions de chaque service avec des comptes de recette. Démarrer avec les services payants désactivés.
+3. Relever le commit de production et sauvegarder les données du serveur avant chaque lot. Valider un appareil et un compte à la fois.
+4. En cas de régression, republier le commit précédent. Utiliser un nouveau numéro de cache si la page ou le service worker est modifié pendant le retour arrière. Conserver la comptabilité des appels déjà engagés.
 
 Aucun composant tiers n’a été ajouté. Avant une réutilisation open source, relever le dépôt, la version, la licence, l’activité de maintenance, les dépendances et les accès aux données. La liste des douze projets évoqués n’apparaît pas dans l’historique récupéré.
