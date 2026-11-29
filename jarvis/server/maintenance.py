@@ -36,3 +36,18 @@ def review_files(changed_paths, *, allowed_files):
                 or str(path) != raw or raw not in allowed_files):
             denied.append(raw)
     return {"ready_for_review": bool(changed_paths) and not denied, "denied": denied}
+
+
+def review_artifact(content, expected_sha256, candidate, baseline, *, affected_areas, allowed_areas):
+    """Lie le résultat d'une revue à l'artefact exact qui a été testé."""
+    import hashlib
+    import hmac
+    import re
+
+    result = review(candidate, baseline, affected_areas=affected_areas, allowed_areas=allowed_areas)
+    actual = hashlib.sha256(content).hexdigest()
+    if (not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256)
+            or not hmac.compare_digest(actual, expected_sha256)):
+        result["reasons"].append("artefact différent de la version évaluée")
+    result["ready_for_review"] = not result["reasons"]
+    return {**result, "sha256": actual}

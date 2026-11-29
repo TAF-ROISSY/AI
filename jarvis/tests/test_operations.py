@@ -92,3 +92,13 @@ class OperationsTest(unittest.TestCase):
         denied = review_files(["jarvis/./index.html", "jarvis/server/budget.py"], allowed_files=allowed)
         self.assertEqual(denied["denied"], ["jarvis/./index.html", "jarvis/server/budget.py"])
         self.assertFalse(denied["ready_for_review"])
+
+    def test_review_cannot_be_reused_for_a_different_artifact(self):
+        from hashlib import sha256
+        from jarvis.server.maintenance import review_artifact
+
+        result = Evaluation(True, True, 25, 2)
+        digest = sha256(b"reviewed").hexdigest()
+        context = {"affected_areas": {"display"}, "allowed_areas": {"display"}}
+        self.assertTrue(review_artifact(b"reviewed", digest, result, result, **context)["ready_for_review"])
+        self.assertFalse(review_artifact(b"modified", digest, result, result, **context)["ready_for_review"])
