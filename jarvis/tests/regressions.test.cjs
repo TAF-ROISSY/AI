@@ -140,3 +140,12 @@ test("la vitesse et le volume vocaux restent dans la plage autorisée", () => {
   value = "invalide";
   assert.equal(scope.voiceSetting("voiceVolume", 0, 1), 1);
 });
+
+test("le centre de commande affiche le budget en euros et refuse un solde invalide", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf("  function formatBudget(");
+  const scope = vm.createContext({Intl});
+  vm.runInContext(source.slice(start, source.indexOf("  const commandCenter =", start)), scope);
+  assert.match(scope.formatBudget({monthly_remaining_cents: 1234, test_remaining_cents: 0}), /12,34\s*€/);
+  assert.throws(() => scope.formatBudget({monthly_remaining_cents: -1, test_remaining_cents: 0}));
+});

@@ -143,6 +143,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
 .command-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
 .command-links .btn{text-align:left}
 #commandCenter h2{margin-top:0}
+.command-detail{margin:12px 0}.command-history{max-height:11rem;overflow:auto;overflow-wrap:anywhere}
 #reactor:focus-visible{outline:2px solid var(--cyan);outline-offset:-4px}
 .app.driving #openCommand{display:none}
 @media(max-height:560px){.app.idle .core{height:min(39dvh,235px)}}
@@ -226,6 +227,12 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <button class="btn" id="commandConversation">Conversation en cours</button>
   </div>
   <p id="commandModel"></p>
+  <details class="command-detail"><summary>Activité de la conversation</summary><ol class="command-history" id="commandHistory"></ol></details>
+  <details class="command-detail"><summary>Budget et sécurité</summary>
+    <p id="commandSecurity"></p>
+    <button class="btn" id="commandBudget">Consulter le budget</button>
+    <p id="commandBudgetStatus" role="status"></p>
+  </details>
   <form method="dialog"><button class="btn">Fermer</button></form>
 </dialog>
 
@@ -1100,12 +1107,54 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     $("srv").value = store.get("url"); $("key").value = store.get("key"); $("ckey").value = store.get("ckey");
     $("status").textContent = ""; try { showTaf(); } catch {} dlg.showModal(); }
   $("openSettings").onclick = openSettings;
+  function formatBudget(data) {
+    const { monthly_remaining_cents: monthly, test_remaining_cents: testing } = data;
+    if (![monthly, testing].every((value) => Number.isSafeInteger(value) && value >= 0)) {
+      throw new Error("Données budgétaires invalides");
+    }
+    const eur = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+    return `Disponible ce mois : ${eur.format(monthly / 100)} · Tests : ${eur.format(testing / 100)}`;
+  }
   const commandCenter = $("commandCenter");
+  const commandHistory = $("commandHistory");
   $("openCommand").onclick = () => {
+    commandHistory.replaceChildren();
+    const messages = [...feed.querySelectorAll(".me")].slice(-10);
+    if (!messages.length) {
+      const item = document.createElement("li");
+      item.textContent = "Aucune demande dans ce fil.";
+      commandHistory.append(item);
+    }
+    for (const message of messages) {
+      const item = document.createElement("li");
+      item.textContent = message.textContent;
+      commandHistory.append(item);
+    }
+    $("commandSecurity").textContent = cfg().key
+      ? "Clé JARVIS configurée sur cet appareil."
+      : "Configuration de l’accès requise.";
+    $("commandBudgetStatus").textContent = "";
     $("commandStatus").textContent = !navigator.onLine ? "Hors connexion" :
       activeReports.size ? `${activeReports.size} rapport(s) en cours` : "Aucun rapport en cours";
     $("commandModel").textContent = $("modelInfo").textContent || "Aucun modèle utilisé dans ce fil.";
     commandCenter.showModal();
+  };
+  $("commandBudget").onclick = async () => {
+    const status = $("commandBudgetStatus"), button = $("commandBudget");
+    if (!cfg().url || !cfg().key) {
+      status.textContent = "Configure d’abord l’accès dans les réglages.";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "Consultation…";
+    try {
+      const data = await api("/api/v1/budget");
+      status.textContent = formatBudget(data);
+    } catch {
+      status.textContent = "Budget indisponible sur ce serveur.";
+    } finally {
+      button.disabled = false;
+    }
   };
   $("commandConnections").onclick = () => { commandCenter.close(); openSettings(); };
   $("commandConversation").onclick = () => { commandCenter.close(); input.focus(); };
