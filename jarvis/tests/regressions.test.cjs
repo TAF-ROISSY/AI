@@ -176,3 +176,14 @@ test("la dictée est modifiable en mode écrit sans interrompre le mode conduite
   scope.submitDictation("À envoyer");
   assert.deepEqual(calls[1], ["À envoyer", true]);
 });
+
+test("le détail budgétaire distingue les charges et les réservations", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf("  function budgetBreakdown(");
+  const scope = vm.createContext({Intl});
+  vm.runInContext(source.slice(start, source.indexOf("  const commandCenter =", start)), scope);
+  const rows = scope.budgetBreakdown([{provider: "IA", model: "m1", charged_cents: 12, pending_cents: 5},
+                                      {charged_cents: -1, pending_cents: 1}]);
+  assert.equal(rows.length, 1);
+  assert.match(rows[0], /IA · m1 : 0,12\s*€ confirmé, 0,05\s*€ réservé/);
+});

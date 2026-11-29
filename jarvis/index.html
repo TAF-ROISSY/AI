@@ -232,6 +232,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <p id="commandSecurity"></p>
     <button class="btn" id="commandBudget">Consulter le budget</button>
     <p id="commandBudgetStatus" role="status"></p>
+    <ul id="commandBudgetModels"></ul>
   </details>
   <form method="dialog"><button class="btn">Fermer</button></form>
 </dialog>
@@ -1157,6 +1158,16 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     const warning = alerts.length ? " · Seuils atteints : " + alerts.join(", ") : "";
     return `Disponible ce mois : ${eur.format(monthly / 100)} · Tests : ${eur.format(testing / 100)}${warning}`;
   }
+  function budgetBreakdown(rows) {
+    if (!Array.isArray(rows)) return [];
+    const format = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+    return rows.filter((row) => row && [row.charged_cents, row.pending_cents]
+      .every((value) => Number.isSafeInteger(value) && value >= 0))
+      .map((row) => {
+        const identity = [row.provider, row.model].filter((value) => typeof value === "string" && value).join(" · ");
+        return `${identity || "Modèle non renseigné"} : ${format.format(row.charged_cents / 100)} confirmé, ${format.format(row.pending_cents / 100)} réservé`;
+      });
+  }
   const commandCenter = $("commandCenter");
   const commandHistory = $("commandHistory");
   $("openCommand").onclick = () => {
@@ -1176,6 +1187,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       ? "Clé JARVIS configurée sur cet appareil."
       : "Configuration de l’accès requise.";
     $("commandBudgetStatus").textContent = "";
+    $("commandBudgetModels").replaceChildren();
     $("commandSyncStatus").textContent = "";
     $("commandSessions").replaceChildren();
     $("commandStatus").textContent = !navigator.onLine ? "Hors connexion" :
@@ -1247,10 +1259,17 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       return;
     }
     button.disabled = true;
+    const models = $("commandBudgetModels");
+    models.replaceChildren();
     status.textContent = "Consultation…";
     try {
       const data = await api("/api/v1/budget");
       status.textContent = formatBudget(data);
+      for (const line of budgetBreakdown(data.by_model)) {
+        const li = document.createElement("li");
+        li.textContent = line;
+        models.append(li);
+      }
     } catch {
       status.textContent = "Budget indisponible sur ce serveur.";
     } finally {

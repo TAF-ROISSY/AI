@@ -7,17 +7,21 @@ import os
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from .approvals import Approvals
 from .budget import Budget, BudgetExceeded
 from .connectors import Connectors, Operation
 from .conversations import Conversations
 from .memory import Memory
 from .mission_commands import handle
 from .missions import Missions
-from .routing import ProviderUnavailable, complete
+from .owner import Owner
+from .routing import ProviderUnavailable, compare, complete
 
+PREVIEW_OWNER = {"iss": "local-preview", "sub": "preview-owner"}
 APP = Path(__file__).resolve().parents[1]
 ASSETS = {
     "index.html": "text/html; charset=utf-8",
@@ -114,6 +118,23 @@ class Preview(BaseHTTPRequestHandler):
             else:
                 self.send_json(200, {"items": items})
             return
+        if self.path.startswith("/api/v1/actions/"):
+            parts = self.path.split("/")
+            if len(parts) != 6 or not parts[4].isalnum() or parts[5] not in {"confirm", "reject"}:
+                self.send_json(404, {"detail": "Action inconnue"})
+                return
+            try:
+                if parts[5] == "confirm":
+                    result = self.server.approvals.approve(PREVIEW_OWNER, parts[4], int(time.time()),
+                                                           permissions={"missions:write"})
+                    self.send_json(200, {"mission_id": result})
+                elif self.server.approvals.reject(PREVIEW_OWNER, parts[4]):
+                    self.send_json(200, {"rejected": True})
+                else:
+                    self.send_json(409, {"detail": "Action déjà traitée ou inconnue"})
+            except (PermissionError, ValueError):
+                self.send_json(409, {"detail": "Action inconnue, expirée ou déjà traitée"})
+            return
         if self.path == "/api/v1/claude/check":
             self.send_json(200, {"ok": False, "detail": "Fournisseur absent en recette locale"})
             return
@@ -135,8 +156,38 @@ class Preview(BaseHTTPRequestHandler):
             return
 
         command, _, argument = message.partition(" ")
-        model = "RECETTE LOCALE"
-        if command == "/ia":
+        model, pending = "RECETTE LOCALE", []
+        if command == "/proposer-rappel":
+            minutes, _, detail = argument.strip().partition(" ")
+            if (not minutes.isascii() or not minutes.isdecimal() or len(minutes) > 5
+                    or int(minutes) > 10080 or not 1 <= len(detail.strip()) <= 500):
+                self.send_json(400, {"detail": "Utiliser /proposer-rappel MINUTES TEXTE"})
+                return
+            now = int(time.time())
+            expires = now + 300
+            action = self.server.approvals.propose(
+                PREVIEW_OWNER, "missions.schedule", {"detail": detail.strip(), "due": now + int(minutes) * 60},
+                expires, permissions={"missions:write"})
+            pending.append({"id": action, "summary": f"Planifier dans {minutes} min : {detail.strip()}",
+                            "expires_at": datetime.fromtimestamp(expires, timezone.utc).isoformat()})
+            reply = "Rappel préparé. Valide l’action pour le planifier."
+        elif command == "/comparer":
+            left, right, prompt = (argument.strip().split(maxsplit=2) + ["", ""])[:3]
+            if not prompt or left not in {"openai", "anthropic", "gemini"} or right not in {"openai", "anthropic", "gemini"} or left == right:
+                self.send_json(400, {"detail": "Utiliser /comparer FOURNISSEUR1 FOURNISSEUR2 TEXTE avec deux fournisseurs distincts"})
+                return
+            try:
+                results = compare(self.server.routes, self.server.budget, uuid4().hex, "personal",
+                                  prompt, [left, right], is_test=True)
+            except BudgetExceeded:
+                self.send_json(429, {"detail": "Plafond des tests IA atteint"})
+                return
+            except (ProviderUnavailable, ValueError):
+                self.send_json(503, {"detail": "Comparaison IA indisponible"})
+                return
+            model = "COMPARAISON IA"
+            reply = "\n\n".join(f"{row['provider']} : {row.get('reply') or row.get('error')}" for row in results)
+        elif command == "/ia":
             if not self.server.routes:
                 self.send_json(503, {"detail": "Aucun fournisseur IA configuré en recette"})
                 return
@@ -181,7 +232,7 @@ class Preview(BaseHTTPRequestHandler):
                 reply = "Recette locale : /noter TEXTE, /chercher MOT, /rappel MINUTES TEXTE, /missions ou /alertes."
         session = self.server.conversations.record(data.get("session_id"), message, reply)
         self.send_json(200, {"reply": reply, "speech": reply, "steps": 1, "model": model,
-                             "session_id": session})
+                             "session_id": session, "pending_actions": pending})
 
     def do_DELETE(self):
         if not self.authorized():
@@ -206,10 +257,12 @@ def make_server(port, key, database, *, routes=()):
     server.memory = memory
     server.missions = missions
     server.connectors = Connectors(
-        {"missions.list": Operation("missions:read", lambda _: missions.list())},
+        {"missions.list": Operation("missions:read", lambda _: missions.list()),
+         "missions.schedule": Operation("missions:write", lambda data: missions.schedule(data["detail"], data["due"]))},
         lambda actor, name, event: print(json.dumps({"actor": actor, "operation": name, "event": event}),
                                           file=sys.stderr, flush=True),
     )
+    server.approvals = Approvals(database, Owner("local-preview", "preview-owner"), server.connectors)
     return server
 
 

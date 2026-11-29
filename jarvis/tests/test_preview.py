@@ -18,7 +18,9 @@ class PreviewTest(unittest.TestCase):
             def run(action):
                 fake = Route("openai", "test-model", frozenset({"personal"}), 50,
                              lambda _, prompt: (prompt.upper(), 25))
-                with make_server(0, "test-key", database, routes=[fake]) as server:
+                other = Route("anthropic", "test-claude", frozenset({"personal"}), 50,
+                              lambda _, prompt: (prompt.lower(), 20))
+                with make_server(0, "test-key", database, routes=[fake, other]) as server:
                     thread = threading.Thread(target=server.serve_forever)
                     thread.start()
                     try:
@@ -60,6 +62,20 @@ class PreviewTest(unittest.TestCase):
                 answer = json.loads(request(base, "/api/v1/chat", "/ia openai bonjour"))
                 self.assertEqual((answer["model"], answer["reply"]), ("test-model", "BONJOUR"))
                 self.assertEqual(json.loads(request(base, "/api/v1/budget"))["test_remaining_cents"], 175)
+                comparison = json.loads(request(base, "/api/v1/chat", "/comparer openai anthropic Bonjour"))
+                self.assertEqual(comparison["reply"], "openai : BONJOUR\n\nanthropic : bonjour")
+                proposed = json.loads(request(base, "/api/v1/chat", "/proposer-rappel 60 Valider"))
+                action_id = proposed["pending_actions"][0]["id"]
+                before = json.loads(request(base, "/api/v1/connectors/missions.list", ""))["items"]
+                self.assertNotIn("Valider", {item["detail"] for item in before})
+                path = f"/api/v1/actions/{action_id}/confirm"
+                with self.assertRaises(HTTPError) as unauthorized:
+                    request(base, path, "", key="invalid")
+                self.assertEqual(unauthorized.exception.code, 401)
+                self.assertIn("mission_id", json.loads(request(base, path, "")))
+                with self.assertRaises(HTTPError) as replay:
+                    request(base, path, "")
+                self.assertEqual(replay.exception.code, 409)
 
             def read(base):
                 history = json.loads(request(base, "/api/v1/sessions/" + saved_session[0]))["items"]
