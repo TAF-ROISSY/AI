@@ -16,7 +16,7 @@ function worker(fetch) {
       addEventListener: (name, handler) => handlers.set(name, handler),
     },
     caches: {
-      keys: async () => ["jarvis-v15", "jarvis-v16", "another-app"],
+      keys: async () => ["jarvis-v16", "jarvis-v17", "another-app"],
       delete: async (name) => deleted.push(name),
       open: async () => ({ match: async () => fallback }),
     },
@@ -29,7 +29,7 @@ test("le cache hors ligne se limite à l'interface publique de JARVIS", async ()
   let activation;
   handlers.get("activate")({ waitUntil: (task) => { activation = task; } });
   await activation;
-  assert.deepEqual(deleted, ["jarvis-v15"]);
+  assert.deepEqual(deleted, ["jarvis-v16"]);
 
   function dispatch(path, headers = []) {
     let response;
@@ -117,4 +117,12 @@ test("les états du réacteur suivent la connexion, la voix et les rapports", ()
     assert.equal(scope.reactorState("idle", true, 0, signal), signal);
   }
   assert.equal(scope.reactorState("idle", true, 0, null), "idle");
+});
+
+
+test("la PWA autorise les orientations portrait et paysage", () => {
+  const manifest = JSON.parse(readFileSync("jarvis/manifest.json", "utf8"));
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.orientation, undefined);
+  assert.equal(manifest.scope, "./");
 });

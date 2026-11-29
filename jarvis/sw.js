@@ -1,4 +1,4 @@
-const CACHE = "jarvis-v16";
+const CACHE = "jarvis-v17";
 const SHELL = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "icon-180.png"];
 const shellUrls = new Set(SHELL.map((path) => new URL(path, self.registration.scope).href));
 

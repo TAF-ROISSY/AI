@@ -11,3 +11,13 @@ Les pourcentages couvrent les critères listés pour chaque lot, à poids égal.
 - Restant : recette visuelle et audio sur les appareils cibles.
 
 Avancement de ce lot : **60 % (3/5)**. Le test automatisé vérifie le choix d'état. Les contrôles visuels des deux autres critères restent à vérifier sur appareils.
+
+## JAR-002 · Multiplateforme
+
+- Réalisé : PWA commune et cache hors ligne.
+- Réalisé : orientation libre et interface à deux colonnes en paysage sur écran large.
+- Restant : synchronisation inter-appareils des sessions, missions et notifications.
+- Restant : gestion des appareils autorisés.
+- Restant : recette d'installation et de rotation sur Mac, Windows, iPhone et iPad.
+
+Avancement du lot : **40 % (2/5)**. Le manifeste et le cache sont testés, la disposition paysage reste à vérifier sur appareil.
