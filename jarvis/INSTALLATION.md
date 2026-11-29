@@ -32,3 +32,7 @@ python3 -m jarvis.server.import_memory --database /chemin/prive/memory.sqlite --
 Pour un rappel périodique, utiliser `/rappel-recurrent 60 Vérifier les dossiers`. Après interruption, un rappel échu est publié et le prochain créneau reste aligné sur la planification initiale.
 
 Pour exporter les notes d'un seul univers vers un nouveau fichier, utiliser `python3 -m jarvis.server.export_memory --database /chemin/prive/memory.sqlite --realm personal notes.json`. Les exports volumineux peuvent dépasser les limites d'un import unique. Fractionner alors le fichier en lots.
+
+### Sauvegarde et restauration locales
+
+Créer une copie complète vérifiée dans un répertoire privé : `python3 -m jarvis.server.backup /chemin/prive/memory.sqlite /chemin/prive/backup.sqlite`. Pour restaurer, recopier la sauvegarde vers un nouveau chemin, puis tester le démarrage sur cette nouvelle base. Protéger les fichiers par les permissions du dossier et le chiffrement du volume. L'historique de recette contient des échanges, et la sauvegarde conserve aussi cet historique.

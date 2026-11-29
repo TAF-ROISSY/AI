@@ -19,3 +19,5 @@ Le connecteur serveur TAF OPS se trouve dans `server/taf_ops.py`. Le prochain ja
 Missions locales et alertes : `server/missions.py` et commandes dans la recette HTTP. Les opérations externes et la livraison push restent à intégrer. Mémoire : outil d'import documenté dans [INSTALLATION.md](INSTALLATION.md).
 
 Un lot a été codé et committé pour chacun des quinze modules. Voir [MODULES.md](MODULES.md) pour les critères réalisés et le reste à faire. La recette complète locale est passée le 29 novembre 2026.
+
+Deuxième passage JAR-001 à JAR-015 : voir le tableau des résultats dans [MODULES.md](MODULES.md). Les recettes réelles sur appareils et services nécessitent encore un environnement de préproduction.

@@ -7,10 +7,10 @@ Les pourcentages couvrent les critères listés pour chaque lot, à poids égal.
 - Validé localement : réacteur à états, dont rapport en cours, succès, avertissement, échec et hors connexion.
 - Codé et vérifié dans le diff : progression issue des rapports, contrôle clavier, mise en page adaptative et option système d’animations réduites.
 - Codé et vérifié dans le diff : centre de commande et raccourcis vers les demandes et réglages existants.
-- Restant : vues dédiées pour coûts, administration, sécurité et historique, dépendantes de leurs modules.
+- Réalisé : vues d'activité, de budget et d'état de configuration de l'accès dans le centre de commande.
 - Restant : recette visuelle et audio sur les appareils cibles.
 
-Avancement de ce lot : **60 % (3/5)**. Le test automatisé vérifie le choix d'état. Les contrôles visuels des deux autres critères restent à vérifier sur appareils.
+Avancement de ce lot : **80 % (4/5)**. Les tests automatisés couvrent le choix d'état et le format du solde. Les contrôles visuels des deux autres critères restent à vérifier sur appareils.
 
 ## JAR-002 · Multiplateforme
 
@@ -75,12 +75,12 @@ Avancement du lot : **60 % (3/5)**. Les routes sont testées avec un transport s
 ## JAR-008 · Secrétaire exécutif
 
 - Réalisé : agrégation bornée des rendez-vous, tâches ouvertes et courriels urgents non lus pour le briefing.
-- Restant : adaptateur Microsoft Graph en lecture et autorisations Outlook, agenda et To Do.
+- Réalisé : adaptateur Microsoft Graph en lecture pour Outlook, agenda et To Do, avec jeton à configurer.
 - Restant : adaptateur iCloud et validation CalDAV/IMAP.
 - Restant : brouillons, suivi des réponses et rappels de calendrier.
 - Restant : raccordement du briefing à l'interface, essai des comptes et restitution vocale.
 
-Avancement du lot : **20 % (1/5)**. L'agrégateur est testé sur un jeu fictif.
+Avancement du lot : **40 % (2/5)**. L'agrégateur et l'adaptateur sont testés avec des données fictives.
 
 ## JAR-009 · Agents Mac et Windows
 
@@ -96,11 +96,11 @@ Avancement du lot : **40 % (2/5)**.
 
 - Réalisé : registre avec permissions par opération et audit.
 - Réalisé : catalogue et lecture des missions à travers le transport REST de recette.
-- Restant : transport MCP.
+- Réalisé : transport MCP local 2025-11-25 avec lecture des missions.
 - Restant : configuration et révocation par connecteur, OAuth et transports complémentaires.
 - Restant : intégration authentifiée sur le serveur privé et essais réels.
 
-Avancement du lot : **40 % (2/5)**. Un test HTTP couvre le catalogue et la lecture des missions.
+Avancement du lot : **60 % (3/5)**. Les contrats HTTP et le cycle MCP local sont testés.
 
 ## JAR-011 · Alertes
 
@@ -151,3 +151,24 @@ Avancement du lot : **60 % (3/5)**. Aucun appel payant utilisé pour la recette.
 - Restant : recette réelle, validation du propriétaire et mise en production autorisée.
 
 Avancement du lot : **60 % (3/5)**. La suite est verte en local. Vérifier séparément l'exécution GitHub.
+
+## Vérifications du deuxième passage
+
+Les résultats codés mais insuffisants pour clôturer un critère sont détaillés ci-dessous.
+
+| Module | Résultat du lot |
+|---|---|
+| 002 | Conversations SQLite avec reprise après redémarrage et consultation authentifiée. |
+| 003 | Sous-titres indépendants de l’animation du réacteur. |
+| 004 | Routage connecté à une commande explicite et au plafond de test de la recette locale. |
+| 005 | Révisions de notes et suppression de leur historique par univers. |
+| 006 | Approbations persistantes avec prise en charge atomique et état incertain sans réessai automatique. |
+| 007 | Lecture des pièces sur un hôte de stockage préconfiguré, via l’API existante, sans transmission du jeton TAF au stockage. |
+| 009 | Enrôlement, expiration et révocation des appareils. Le transport distant reste à intégrer. |
+| 011 | Déduplication des alertes externes avec conservation de l’état de lecture. |
+| 012 | Empreinte de l’artefact liée au contrôle de revue. |
+| 013 | Extraction des attributs propriétaire et du périmètre depuis le contexte JWT de la passerelle. La configuration réelle reste à faire. |
+| 014 | Indicateurs de seuil et affichage dans l’interface. |
+| 015 | Copie complète et restauration SQLite vérifiées en local. |
+
+Références d’intégration : [Microsoft Graph](https://learn.microsoft.com/en-us/graph/api/user-list-messages?view=graph-rest-1.0), [MCP](https://ruby.sdk.modelcontextprotocol.io/client/lifecycle/) et [autorisation JWT AWS](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html).

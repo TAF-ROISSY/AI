@@ -33,6 +33,8 @@ class PreviewTest(unittest.TestCase):
                 with urlopen(Request(base + path, data=body, headers=headers), timeout=2) as result:
                     return result.read()
 
+            saved_session = []
+
             def write(base):
                 self.assertIn(b'id="reactor"', request(base, "/jarvis/"))
                 self.assertEqual(json.loads(request(base, "/health"))["version"], "recette-locale")
@@ -49,6 +51,7 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(private.exception.code, 404)
                 result = json.loads(request(base, "/api/v1/chat", "/noter Point Claude"))
                 self.assertEqual(result["reply"], "Note enregistrée.")
+                saved_session.append(result["session_id"])
                 result = json.loads(request(base, "/api/v1/chat", "/rappel 0 Rappel de recette"))
                 self.assertIn("Rappel planifié.", result["reply"])
                 answer = json.loads(request(base, "/api/v1/chat", "/ia openai bonjour"))
@@ -56,6 +59,8 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(json.loads(request(base, "/api/v1/budget"))["test_remaining_cents"], 175)
 
             def read(base):
+                history = json.loads(request(base, "/api/v1/sessions/" + saved_session[0]))["items"]
+                self.assertEqual(history[0]["message"], "/noter Point Claude")
                 result = json.loads(request(base, "/api/v1/chat", "/chercher claude"))
                 self.assertEqual(result["reply"], "Point Claude")
                 result = json.loads(request(base, "/api/v1/chat", "/alertes"))

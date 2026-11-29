@@ -18,3 +18,5 @@ Six tests TAF OPS sur réponses simulées couvrent identité, droits, routes, fi
 Rappels : planification, échéance, priorité, concurrence, annulation et accusé de lecture sur SQLite, avec vérification HTTP après redémarrage. Import mémoire : rejet atomique d'un lot invalide, provenance, déduplication et séparation des univers.
 
 Bilan du 29 novembre 2026 : 34 tests réussis en local. Les nouveaux tests couvrent les états du réacteur, le manifeste, les réglages de voix, les contrats IA simulés, l’export de notes, les rappels périodiques, l’extension TAF sur double, le briefing, l’agent local, les chemins autorisés et la lecture du budget. Le scénario HTTP couvre aussi les alertes et le registre de connecteurs. Aucun fournisseur ou service réel n’a été appelé.
+
+Deuxième passage du 29 novembre 2026 : 47 tests locaux réussis, dont les parcours HTTP du dialogue et du budget simulés, et les composants d’approbation, d’identité, de sauvegarde et de connecteurs. Aucune dépense IA ni opération de production.
