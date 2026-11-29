@@ -24,6 +24,7 @@ from .missions import Missions
 from .owner import Owner
 from .provider_config import configured_routes
 from .routing import ProviderUnavailable, compare, complete
+from .sessions import Sessions
 from .web_push import configured_push
 
 PREVIEW_OWNER = {"iss": "local-preview", "sub": "preview-owner"}
@@ -62,11 +63,21 @@ class Preview(BaseHTTPRequestHandler):
     def send_json(self, status, data):
         self.send_data(status, json.dumps(data, ensure_ascii=False).encode(), "application/json")
 
-    def authorized(self):
+    def owner_key_valid(self):
         supplied = self.headers.get("X-Jarvis-Key", "").encode("utf-8")
-        if hmac.compare_digest(supplied, self.server.key):
+        return hmac.compare_digest(supplied, self.server.key)
+
+    def bearer(self):
+        scheme, _, token = self.headers.get("Authorization", "").partition(" ")
+        return token if scheme.lower() == "bearer" else ""
+
+    def authorized(self):
+        if self.headers.get("Authorization"):
+            if self.server.owner_sessions.valid(self.bearer(), int(time.time())):
+                return True
+        elif self.owner_key_valid():
             return True
-        self.send_json(401, {"detail": "Clé de recette refusée"})
+        self.send_json(401, {"detail": "Accès de recette refusé"})
         return False
 
     def do_GET(self):
@@ -129,6 +140,19 @@ class Preview(BaseHTTPRequestHandler):
         return data
 
     def do_POST(self):
+        if self.path == "/api/v1/auth/session":
+            if not self.owner_key_valid():
+                self.send_json(401, {"detail": "Clé propriétaire requise"})
+                return
+            token, expires = self.server.owner_sessions.issue(int(time.time()))
+            self.send_json(201, {"token": token, "expires": expires})
+            return
+        if self.path == "/api/v1/auth/session/revoke":
+            if self.server.owner_sessions.revoke(self.bearer()):
+                self.send_json(200, {"revoked": True})
+            else:
+                self.send_json(401, {"detail": "Session introuvable"})
+            return
         if self.path == "/api/v1/devices/report":
             try:
                 credential = self.headers.get("X-Jarvis-Device", "")
@@ -340,6 +364,7 @@ def make_server(port, key, database, *, routes=(), push=None, push_public_key=No
     server.push_public_key = push_public_key if push is not None else None
     server.budget = Budget(database)
     server.conversations = Conversations(database)
+    server.owner_sessions = Sessions(database)
     server.memory = memory
     server.missions = missions
     server.connectors = Connectors(

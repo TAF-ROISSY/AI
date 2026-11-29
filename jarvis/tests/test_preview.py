@@ -29,9 +29,11 @@ class PreviewTest(unittest.TestCase):
                         server.shutdown()
                         thread.join()
 
-            def request(base, path, message=None, key="test-key"):
+            def request(base, path, message=None, key="test-key", bearer=None):
                 body = None if message is None else json.dumps({"message": message}).encode()
                 headers = {"X-Jarvis-Key": key, "Content-Type": "application/json"}
+                if bearer is not None:
+                    headers["Authorization"] = "Bearer " + bearer
                 with urlopen(Request(base + path, data=body, headers=headers), timeout=2) as result:
                     return result.read()
 
@@ -44,6 +46,12 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(forbidden.exception.code, 403)
                 self.assertEqual(json.loads(request(base, "/health"))["version"], "recette-locale")
                 self.assertEqual(json.loads(request(base, "/api/v1/actions")), [])
+                token = json.loads(request(base, "/api/v1/auth/session", ""))["token"]
+                self.assertEqual(json.loads(request(base, "/api/v1/actions", key="", bearer=token)), [])
+                self.assertTrue(json.loads(request(base, "/api/v1/auth/session/revoke", "", key="", bearer=token))["revoked"])
+                with self.assertRaises(HTTPError) as revoked:
+                    request(base, "/api/v1/actions", bearer=token)
+                self.assertEqual(revoked.exception.code, 401)
                 self.assertEqual(json.loads(request(base, "/api/v1/budget"))["monthly_remaining_cents"], 2000)
                 self.assertEqual(json.loads(request(base, "/api/v1/connectors")), {"operations": ["missions.list"]})
                 result = json.loads(request(base, "/api/v1/connectors/missions.list", ""))
