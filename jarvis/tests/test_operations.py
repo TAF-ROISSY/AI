@@ -102,3 +102,12 @@ class OperationsTest(unittest.TestCase):
         context = {"affected_areas": {"display"}, "allowed_areas": {"display"}}
         self.assertTrue(review_artifact(b"reviewed", digest, result, result, **context)["ready_for_review"])
         self.assertFalse(review_artifact(b"modified", digest, result, result, **context)["ready_for_review"])
+
+    def test_maintenance_metrics_measure_p95_and_cost(self):
+        from jarvis.server.maintenance import evaluate_runs
+
+        measurements = [(10, 1)] * 19 + [(900, 2)]
+        result = evaluate_runs(measurements, tests_passed=True, security_passed=True)
+        self.assertEqual(result, Evaluation(True, True, 10, 21))
+        with self.assertRaises(ValueError):
+            evaluate_runs([(-1, 0)], tests_passed=True, security_passed=True)

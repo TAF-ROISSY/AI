@@ -51,3 +51,19 @@ def review_artifact(content, expected_sha256, candidate, baseline, *, affected_a
         result["reasons"].append("artefact différent de la version évaluée")
     result["ready_for_review"] = not result["reasons"]
     return {**result, "sha256": actual}
+
+
+def evaluate_runs(runs, *, tests_passed, security_passed):
+    """Calcule une mesure de revue à partir d'un lot de recette tarifé."""
+    import math
+
+    if type(tests_passed) is not bool or type(security_passed) is not bool or not runs:
+        raise ValueError("Contrôles et mesures de recette requis")
+    latencies, cents = [], 0
+    for latency, cost in runs:
+        if type(latency) is not int or type(cost) is not int or latency < 0 or cost < 0:
+            raise ValueError("Mesure invalide")
+        latencies.append(latency)
+        cents += cost
+    latencies.sort()
+    return Evaluation(tests_passed, security_passed, latencies[math.ceil(.95 * len(latencies)) - 1], cents)
