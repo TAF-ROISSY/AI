@@ -1,5 +1,6 @@
 """Mémoire textuelle locale. L'appelant détermine l'univers d'après la session autorisée."""
 
+import math
 import sqlite3
 from contextlib import closing
 
@@ -112,6 +113,39 @@ class Memory:
                 ORDER BY id DESC LIMIT ?
             """, (realm, query.strip().casefold(), limit))
             return [dict(row) for row in rows]
+
+    def semantic_search(self, realm, query, embed, *, limit=5, min_score=.25):
+        """Recherche par similarité avec un moteur d'embeddings local injecté."""
+        self._check_realm(realm)
+        if not isinstance(query, str) or not 1 <= len(query.strip()) <= 2000:
+            raise ValueError("Recherche invalide")
+        if type(limit) is not int or not 1 <= limit <= 25 or not 0 <= min_score <= 1:
+            raise ValueError("Limites de recherche invalides")
+
+        def normalized(text):
+            vector = embed(text)
+            if (not isinstance(vector, (list, tuple)) or not 1 <= len(vector) <= 4096
+                    or not all(type(value) in (float, int) and math.isfinite(value) for value in vector)):
+                raise ValueError("Vecteur invalide")
+            norm = math.hypot(*vector)
+            return tuple(value / norm for value in vector) if norm else tuple(vector)
+
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            candidates = db.execute("""
+                SELECT id,body,source,saved_at FROM memory WHERE realm=? ORDER BY id DESC LIMIT 251
+            """, (realm,)).fetchall()
+        needle = normalized(query.strip())
+        results = []
+        for row in candidates[:250]:
+            vector = normalized(row["body"])
+            if len(vector) != len(needle):
+                raise ValueError("Dimensions incompatibles")
+            score = sum(x * y for x, y in zip(needle, vector))
+            if score >= min_score:
+                results.append({**dict(row), "score": min(score, 1.0)})
+        results.sort(key=lambda row: (-row["score"], -row["id"]))
+        return {"items": results[:limit], "truncated": len(candidates) > 250}
 
     def export_notes(self, realm):
         """Itère sur un seul univers dans le format réimportable."""

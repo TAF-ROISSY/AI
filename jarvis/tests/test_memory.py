@@ -69,3 +69,14 @@ class MemoryTest(unittest.TestCase):
             self.assertEqual(memory.history("work", note_id), [])
             memory.delete("personal", note_id)
             self.assertEqual(memory.history("personal", note_id), [])
+
+    def test_semantic_search_ranks_without_embedding_the_other_realm(self):
+        with TemporaryDirectory() as directory:
+            memory = Memory(Path(directory) / "memory.sqlite")
+            memory.remember("personal", "Fret aérien", "Note")
+            memory.remember("personal", "Cuisine", "Note")
+            memory.remember("work", "Donnée confidentielle", "TAF")
+            vectors = {"transport": [1.0, 0.0], "Fret aérien": [.8, .2], "Cuisine": [0.0, 1.0]}
+            result = memory.semantic_search("personal", "transport", vectors.__getitem__)
+            self.assertEqual([item["body"] for item in result["items"]], ["Fret aérien"])
+            self.assertFalse(result["truncated"])
