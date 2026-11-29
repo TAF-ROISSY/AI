@@ -139,7 +139,15 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
 .conn{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .conn span{font:600 11px "Orbitron";letter-spacing:1px;padding:4px 8px;border:1px solid var(--line)}
 .conn .on{color:var(--green);border-color:rgba(71,245,168,.4)}.conn .off{color:var(--muted)}.conn .bad{color:var(--red);border-color:rgba(255,93,108,.4)}
-@media (prefers-reduced-motion:reduce){.panel{animation:none}}
+#commandCenter{width:min(600px,calc(100% - 24px));max-height:85dvh;overflow:auto}
+.command-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+.command-links .btn{text-align:left}
+#commandCenter h2{margin-top:0}
+#reactor:focus-visible{outline:2px solid var(--cyan);outline-offset:-4px}
+.app.driving #openCommand{display:none}
+@media(max-height:560px){.app.idle .core{height:min(39dvh,235px)}}
+@media(max-width:430px){header{gap:6px;padding-inline:10px}.clock{display:none}.icon{flex:none}}
+@media (prefers-reduced-motion:reduce){.panel,.prog i{animation:none}.core,.caption{transition:none}#feed{scroll-behavior:auto}}
 </style>
 </head>
 <body>
@@ -147,6 +155,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
 <div class="app idle" id="app">
   <header>
     <div class="brand"><b>J.A.R.V.I.S.</b><div class="sys" id="sys"><span>INITIALISATION…</span></div></div>
+    <button class="btn" id="openCommand">COMMANDES</button>
     <div class="clock" id="clock">--:--</div>
     <button class="icon" id="newChat" aria-label="Nouvelle conversation" title="Nouvelle conversation">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -155,8 +164,8 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   </header>
 
   <div class="core">
-    <canvas id="reactor" aria-label="Touchez pour parler à Jarvis" role="button"></canvas>
-    <div class="state" id="state">PRÊT</div>
+    <canvas id="reactor" aria-label="Touchez pour parler à Jarvis" role="button" tabindex="0"></canvas>
+    <div class="state" id="state" role="status">PRÊT</div>
     <div class="caption" id="caption"></div>
   </div>
   <div class="greet" id="greet"><h1 id="hello">Bonjour Christophe</h1><p>Touche le réacteur pour parler, ou écris ta demande.</p></div>
@@ -192,6 +201,23 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     </div>
   </footer>
 </div>
+
+<dialog id="commandCenter" aria-labelledby="commandTitle">
+  <h2 id="commandTitle">Centre de commande</h2>
+  <p id="commandStatus" role="status"></p>
+  <div class="command-links">
+    <button class="btn" data-prompt="/missions">Missions</button>
+    <button class="btn" data-prompt="/alertes">Alertes</button>
+    <button class="btn" data-prompt="/chercher">Mémoire</button>
+    <button class="btn" data-prompt="Quelles sont mes tâches prioritaires ?">Tâches</button>
+    <button class="btn" data-prompt="Quels sont mes prochains rendez-vous ?">Calendrier</button>
+    <button class="btn" data-prompt="Quels sont mes mails urgents ?">Messagerie</button>
+    <button class="btn" id="commandConnections">Applications et réglages</button>
+    <button class="btn" id="commandConversation">Conversation en cours</button>
+  </div>
+  <p id="commandModel"></p>
+  <form method="dialog"><button class="btn">Fermer</button></form>
+</dialog>
 
 <dialog id="settings">
   <h2>RÉGLAGES <small>v2.7</small></h2>
@@ -256,14 +282,44 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
 
   // ================= RÉACTEUR (canvas) =================
   const cv = $("reactor"), cx = cv.getContext("2d");
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const R = { mode: "idle", level: 0, target: 0, t: 0, spin: 1 };
-  const LABEL = { idle: "PRÊT", listen: "EN ÉCOUTE", think: "ANALYSE EN COURS", speak: "RÉPONSE", error: "ANOMALIE" };
-  function setMode(m) { R.mode = m; $("state").textContent = LABEL[m] || ""; }
+  const STATES = {
+    idle: ["PRÊT", "56,225,255"], listen: ["EN ÉCOUTE", "56,225,255"],
+    think: ["ANALYSE EN COURS", "127,194,255"], speak: ["RÉPONSE", "90,215,255"],
+    execute: ["MISSION EN COURS", "104,164,255"], alert: ["ATTENTION", "255,174,84"],
+    error: ["ANOMALIE", "255,93,108"], done: ["MISSION TERMINÉE", "71,245,168"],
+    offline: ["HORS CONNEXION", "157,174,200"]
+  };
+  const activeReports = new Map();
+  let reportSignal = null, signalTimer;
+  function reactorState(mode, online, count, signal) {
+    if (!online) return "offline";
+    if (mode !== "idle") return mode;
+    return signal || (count ? "execute" : "idle");
+  }
+  function refreshReactor() {
+    const state = reactorState(R.mode, navigator.onLine, activeReports.size, reportSignal);
+    const [label, color] = STATES[state];
+    const status = $("state");
+    if (status.textContent !== label) status.textContent = label;
+    status.style.color = `rgb(${color})`;
+    if (motion.matches) drawReactor(performance.now());
+  }
+  function setMode(m) { R.mode = m; refreshReactor(); }
+  function signalReport(signal) {
+    reportSignal = signal;
+    clearTimeout(signalTimer);
+    signalTimer = setTimeout(() => { reportSignal = null; refreshReactor(); }, 4500);
+    refreshReactor();
+  }
+  addEventListener("online", refreshReactor);
+  addEventListener("offline", refreshReactor);
   function pulse(v) { R.target = Math.min(1, Math.max(R.target, v)); }
   function resize() {
     const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
     cv.width = r.width * d; cv.height = r.height * d; cx.setTransform(d, 0, 0, d, 0, 0);
+    if (motion.matches) drawReactor(performance.now());
   }
   addEventListener("resize", resize); new ResizeObserver(resize).observe(cv);
   function arc(x, y, r, a0, a1, w, col, glow) {
@@ -295,10 +351,11 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     if (key === capKey) return; capKey = key;
     $("caption").innerHTML = capWords.slice(from, idx + 7).map((w, i) => from + i <= idx ? `<b>${esc(w)}</b>` : esc(w)).join(" ");
   }
-  function frame(now) {
+  function drawReactor(now) {
     const w = cv.clientWidth, h = cv.clientHeight, x = w / 2, y = h / 2 - 8;
     const S = Math.min(w, h) / 2 - 18;
-    const dt = Math.min(.05, ((now || performance.now()) - R.lastT) / 1000); R.lastT = now || performance.now();
+    if (S <= 0) return;
+    const dt = motion.matches ? 0 : Math.max(0, Math.min(.05, (now - R.lastT) / 1000)); R.lastT = now || performance.now();
     R.t += dt;
     const speaking = R.mode === "speak";
     const speed = { idle: .25, listen: .6, think: 2.2, speak: .35, error: .1 }[R.mode] || .3;
@@ -312,9 +369,10 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     R.level += (R.target - R.level) * k;
     R.target *= Math.pow(.15, dt);
     R.wave += dt * (speaking ? 1.6 + R.level * 2.2 : 1);
-    const L = R.level, err = R.mode === "error";
-    const C = err ? "255,93,108" : speaking ? "90,215,255" : "56,225,255";
-    const C2 = err ? "255,140,150" : speaking ? "200,245,255" : "127,240,255";
+    const state = reactorState(R.mode, navigator.onLine, activeReports.size, reportSignal);
+    const L = motion.matches ? .12 : R.level;
+    const C = STATES[state][1];
+    const C2 = speaking ? "200,245,255" : C;
     cx.clearRect(0, 0, w, h);
     // halo qui respire avec la voix
     const g = cx.createRadialGradient(x, y, 0, x, y, S * (1.05 + L * .12));
@@ -371,6 +429,12 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       cx.closePath(); cx.strokeStyle = `rgba(${C2},${alpha + L * .45})`; cx.lineWidth = lw;
       cx.shadowBlur = 16 + L * 14; cx.shadowColor = `rgb(${C})`; cx.stroke(); cx.shadowBlur = 0;
     });
+    if (state === "execute") {
+      const progress = [...activeReports.values()].find((value) => value !== null);
+      const start = progress == null ? R.spin - Math.PI / 2 : -Math.PI / 2;
+      const amount = progress == null ? .23 : progress;
+      arc(x, y, S, start, start + amount * Math.PI * 2, 3, `rgb(${C})`, 9);
+    }
     // cœur lumineux
     const core = cx.createRadialGradient(x, y, 0, x, y, S * (.3 + L * .06));
     core.addColorStop(0, "rgba(255,255,255,.97)"); core.addColorStop(.25, `rgba(${C2},.92)`);
@@ -383,10 +447,17 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 - Math.PI / 2; cx[i ? "lineTo" : "moveTo"](Math.cos(a) * tri, Math.sin(a) * tri); }
     cx.closePath(); cx.strokeStyle = `rgba(255,255,255,${.5 + L * .5})`; cx.lineWidth = 2; cx.stroke(); cx.restore();
     updateCaption();
-    if (!reduce || R.mode !== "idle") requestAnimationFrame(frame);
-    else setTimeout(() => requestAnimationFrame(frame), 500);
   }
-  resize(); requestAnimationFrame(frame);
+  let frameId;
+  function frame(now) {
+    drawReactor(now);
+    if (!motion.matches) frameId = requestAnimationFrame(frame);
+  }
+  motion.addEventListener("change", () => {
+    cancelAnimationFrame(frameId);
+    frame(performance.now());
+  });
+  resize(); frame(performance.now());
 
   // ================= horloge et salutation =================
   function tick() {
@@ -592,6 +663,14 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   const untrack = (id) => store.set("reports", JSON.stringify(tracked().filter((x) => x !== id)));
   const KIND_LABEL = { mail_report: "RAPPORT MAILS", research: "RAPPORT DE RECHERCHE" };
   function trackReport(id, estimate, kind) {
+    if (activeReports.has(id)) return;
+    activeReports.set(id, null);
+    refreshReactor();
+    function closeReport(signal) {
+      activeReports.delete(id);
+      untrack(id);
+      signalReport(signal);
+    }
     if (!tracked().includes(id)) store.set("reports", JSON.stringify([...tracked(), id].slice(-5)));
     const p = el("panel report", `<div class="body"><div class="step">PRÉPARATION…</div>
       <div class="prog wait"><i></i></div></div>`);
@@ -605,23 +684,28 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       let r;
       try { r = await api(`/api/v1/reports/${encodeURIComponent(id)}`, { timeout: 20000 }); fails = 0; }
       catch (e) {
-        if (e.status === 404 || ++fails > 20) { untrack(id); step.textContent = "RAPPORT INDISPONIBLE"; prog.remove(); return; }
+        if (e.status === 404 || ++fails > 20) { closeReport("alert"); step.textContent = "RAPPORT INDISPONIBLE"; prog.remove(); return; }
         return setTimeout(tick, 5000);
       }
       if (r.kind) p.dataset.label = KIND_LABEL[r.kind] || "RAPPORT";
-      if (r.state === "done") return showReport(p, r);
+      if (r.state === "done") { closeReport("done"); return showReport(p, r); }
       if (r.state === "error") {
-        untrack(id); p.classList.add("err");
+        closeReport("error"); p.classList.add("err");
         p.querySelector(".body").innerHTML = esc("Rapport en échec : " + (r.error || "erreur inconnue")); return;
       }
       step.textContent = (r.step || "En cours").toUpperCase();
-      if (r.total) { prog.classList.remove("wait"); prog.firstElementChild.style.width = Math.max(4, Math.round(100 * (r.done || 0) / r.total)) + "%"; }
+      if (Number(r.total) > 0) {
+        const fraction = Math.min(1, Math.max(0, (Number(r.done) || 0) / Number(r.total)));
+        activeReports.set(id, fraction);
+        prog.classList.remove("wait");
+        prog.firstElementChild.style.width = Math.round(fraction * 100) + "%";
+        refreshReactor();
+      }
       setTimeout(tick, 3000);
     };
     setTimeout(tick, 1500);
   }
   function showReport(p, r) {
-    untrack(r.id);
     const body = p.querySelector(".body");
     body.innerHTML = md(r.summary || "Rapport prêt.");
     const research = r.kind === "research";
@@ -925,6 +1009,9 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   }
   mic.onclick = toggleMic;
   cv.onclick = toggleMic;
+  cv.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleMic(); }
+  });
 
   // ================= saisie =================
   function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 120) + "px"; send.disabled = busy || !input.value.trim(); }
@@ -985,6 +1072,23 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     $("srv").value = store.get("url"); $("key").value = store.get("key"); $("ckey").value = store.get("ckey");
     $("status").textContent = ""; try { showTaf(); } catch {} dlg.showModal(); }
   $("openSettings").onclick = openSettings;
+  const commandCenter = $("commandCenter");
+  $("openCommand").onclick = () => {
+    $("commandStatus").textContent = !navigator.onLine ? "Hors connexion" :
+      activeReports.size ? `${activeReports.size} rapport(s) en cours` : "Aucun rapport en cours";
+    $("commandModel").textContent = $("modelInfo").textContent || "Aucun modèle utilisé dans ce fil.";
+    commandCenter.showModal();
+  };
+  $("commandConnections").onclick = () => { commandCenter.close(); openSettings(); };
+  $("commandConversation").onclick = () => { commandCenter.close(); input.focus(); };
+  commandCenter.querySelectorAll("[data-prompt]").forEach((button) => {
+    button.onclick = () => {
+      commandCenter.close();
+      input.value = button.dataset.prompt;
+      autosize();
+      input.focus();
+    };
+  });
   $("closeSettings").onclick = () => dlg.close();
   async function testServer(url, key, ckeyOverride) {
     const base = url.trim().replace(/\/+$/, "");

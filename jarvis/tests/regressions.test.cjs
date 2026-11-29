@@ -103,3 +103,18 @@ test("le mode conduite ignore la saisie et attend un ordre vocal", async () => {
   assert.equal(requests[0][1].body.mode, "voice");
   assert.equal(speech[0], "Une action attend votre validation à l’arrêt. Bonjour");
 });
+
+test("les états du réacteur suivent la connexion, la voix et les rapports", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf("  function reactorState(");
+  const end = source.indexOf("  function refreshReactor(", start);
+  const scope = vm.createContext({});
+  vm.runInContext(source.slice(start, end), scope);
+  assert.equal(scope.reactorState("speak", false, 1, "done"), "offline");
+  assert.equal(scope.reactorState("listen", true, 1, "alert"), "listen");
+  assert.equal(scope.reactorState("idle", true, 1, null), "execute");
+  for (const signal of ["done", "alert", "error"]) {
+    assert.equal(scope.reactorState("idle", true, 0, signal), signal);
+  }
+  assert.equal(scope.reactorState("idle", true, 0, null), "idle");
+});
