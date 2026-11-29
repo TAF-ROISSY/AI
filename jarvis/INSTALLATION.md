@@ -56,3 +56,9 @@ python3 -m jarvis.server.rollback /chemin/jarvis-precedent.tar EMPREINTE_SHA256 
 Le dossier de destination doit être nouveau. Ouvrir ce dossier et exécuter `sh jarvis/tests/check.sh`. Pour lancer cette révision, suivre les instructions de recette ci-dessus avec le fichier `memory.sqlite` préparé dans ce dossier. La commande ne bascule aucun service actif. Comparer les données et les comportements avant toute décision de bascule sur l'hôte privé.
 
 Dans la recette actuelle, **Commandes → Alertes** ouvre les rappels non lus. **Marquer comme lue** retire l'alerte du fil partagé. La commande `/alertes` reste disponible.
+
+### Diagnostic d’un appareil en recette
+
+Le propriétaire peut enrôler un appareil avec `POST /api/v1/devices/enroll`, corps JSON `{"label":"Mac de recette"}` et en-tête `X-Jarvis-Key`. Conserver le jeton renvoyé dans un emplacement privé. L’agent le lit depuis `JARVIS_DEVICE_TOKEN` à l’exécution de `python3 -m jarvis.server.agent_cli report --port 8765`. Le rapport contient le système et l’architecture. Il est consultable via **Commandes → Budget et sécurité → Appareils autorisés**.
+
+`POST /api/v1/devices/stop`, réservé au propriétaire, révoque tous les jetons d’appareil. `POST /api/v1/devices/resume` permet de nouveaux enrôlements. Ces routes sont limitées au serveur de boucle locale. Le transport distant, ses règles TLS et l’authentification propriétaire de production ne sont pas activés.

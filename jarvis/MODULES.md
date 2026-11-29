@@ -213,3 +213,7 @@ La grille demeure à 41 critères sur 75. L'autorisation de production est disti
 - **JAR-015 · 60 % (3/5)** : le retour arrière vérifie l'empreinte du paquet, extrait la révision dans un dossier neuf et restaure la base SQLite. Exercé avec le vrai commit `7806cd8` et une base fictive. Préproduction et restauration sur l'hôte privé restent ouvertes.
 
 Les pourcentages de la grille principale sont inchangés.
+
+## Recette de diagnostic d’appareil
+
+**JAR-009 · 40 % (2/5).** Enrôlement propriétaire, diagnostic de l’agent et arrêt d’urgence sont raccordés en HTTP local. Le test lance un vrai processus agent, puis vérifie le refus de son jeton après l’arrêt. L’état est consultable dans le centre de commande. Le transport distant sécurisé, les capacités d’automatisation autorisées et la recette Windows restent ouverts. La grille globale reste à 41 critères sur 75.

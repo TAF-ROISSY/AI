@@ -15,6 +15,7 @@ from .approvals import Approvals
 from .budget import Budget, BudgetExceeded
 from .connectors import Connectors, Operation
 from .conversations import Conversations
+from .devices import Devices
 from .memory import Memory
 from .mission_commands import handle
 from .missions import Missions
@@ -68,6 +69,10 @@ class Preview(BaseHTTPRequestHandler):
         if self.path == "/health":
             self.send_json(200, {"version": "recette-locale", "connectors": {}})
             return
+        if self.path == "/api/v1/devices":
+            if self.authorized():
+                self.send_json(200, {"items": self.server.devices.statuses(PREVIEW_OWNER, int(time.time()))})
+            return
         if self.path == "/api/v1/sessions":
             if self.authorized():
                 self.send_json(200, {"items": self.server.conversations.recent()})
@@ -106,8 +111,46 @@ class Preview(BaseHTTPRequestHandler):
             return
         self.send_json(404, {"detail": "Route inconnue"})
 
+    def read_object(self):
+        size = int(self.headers.get("Content-Length", "0"))
+        if not 0 < size <= 16_384:
+            raise ValueError("Taille de requête invalide")
+        data = json.loads(self.rfile.read(size))
+        if not isinstance(data, dict):
+            raise ValueError("Objet JSON requis")
+        return data
+
     def do_POST(self):
+        if self.path == "/api/v1/devices/report":
+            try:
+                credential = self.headers.get("X-Jarvis-Device", "")
+                data = self.read_object()
+                identity = self.server.devices.report(credential, int(time.time()), data)
+            except PermissionError:
+                self.send_json(403, {"detail": "Appareil non autorisé"})
+            except ValueError:
+                self.send_json(400, {"detail": "Diagnostic invalide"})
+            else:
+                self.send_json(200, {"device_id": identity})
+            return
         if not self.authorized():
+            return
+        if self.path in {"/api/v1/devices/enroll", "/api/v1/devices/stop", "/api/v1/devices/resume"}:
+            operation = self.path.rsplit("/", 1)[1]
+            if operation == "enroll":
+                try:
+                    data = self.read_object()
+                    credential = self.server.devices.enroll(PREVIEW_OWNER, data.get("label"), int(time.time()))
+                except PermissionError:
+                    self.send_json(409, {"detail": "Enrôlement suspendu"})
+                except ValueError:
+                    self.send_json(400, {"detail": "Nom d’appareil invalide"})
+                else:
+                    self.send_json(201, {"credential": credential})
+            else:
+                method = self.server.devices.stop if operation == "stop" else self.server.devices.resume
+                method(PREVIEW_OWNER)
+                self.send_json(200, {"stopped": operation == "stop"})
             return
         if self.path == "/api/v1/connectors/missions.list":
             try:
@@ -271,7 +314,9 @@ def make_server(port, key, database, *, routes=()):
         lambda actor, name, event: print(json.dumps({"actor": actor, "operation": name, "event": event}),
                                           file=sys.stderr, flush=True),
     )
-    server.approvals = Approvals(database, Owner("local-preview", "preview-owner"), server.connectors)
+    owner = Owner(PREVIEW_OWNER["iss"], PREVIEW_OWNER["sub"])
+    server.approvals = Approvals(database, owner, server.connectors)
+    server.devices = Devices(database, owner)
     return server
 
 

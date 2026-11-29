@@ -238,6 +238,9 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <button class="btn" id="commandBudget">Consulter le budget</button>
     <p id="commandBudgetStatus" role="status"></p>
     <ul id="commandBudgetModels"></ul>
+    <button class="btn" id="commandDevices">Appareils autorisés</button>
+    <p id="commandDevicesStatus" role="status"></p>
+    <ul id="commandDeviceItems"></ul>
   </details>
   <form method="dialog"><button class="btn">Fermer</button></form>
 </dialog>
@@ -1173,6 +1176,14 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
         return `${identity || "Modèle non renseigné"} : ${format.format(row.charged_cents / 100)} confirmé, ${format.format(row.pending_cents / 100)} réservé`;
       });
   }
+  function deviceLabels(items) {
+    if (!Array.isArray(items)) throw new Error("Liste des appareils invalide");
+    return items.slice(0, 25).filter((item) => item && typeof item.label === "string"
+      && typeof item.active === "boolean").map((item) => {
+      const diagnostic = [item.system, item.architecture].filter((value) => typeof value === "string" && value).join(" ");
+      return [item.label, item.active ? "Autorisé" : "Inactif", diagnostic || "Aucun diagnostic reçu"].join(" · ");
+    });
+  }
   const commandCenter = $("commandCenter");
   const commandHistory = $("commandHistory");
   $("openCommand").onclick = () => {
@@ -1193,6 +1204,8 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       : "Configuration de l’accès requise.";
     $("commandBudgetStatus").textContent = "";
     $("commandBudgetModels").replaceChildren();
+    $("commandDeviceItems").replaceChildren();
+    $("commandDevicesStatus").textContent = "";
     $("commandSyncStatus").textContent = "";
     $("commandSessions").replaceChildren();
     $("commandAlertPanel").hidden = true;
@@ -1325,6 +1338,26 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       }
     } catch {
       status.textContent = "Budget indisponible sur ce serveur.";
+    } finally {
+      button.disabled = false;
+    }
+  };
+  $("commandDevices").onclick = async () => {
+    const button = $("commandDevices"), status = $("commandDevicesStatus"), list = $("commandDeviceItems");
+    list.replaceChildren();
+    if (!cfg().url || !cfg().key) { status.textContent = "Configure l’accès dans les réglages."; return; }
+    button.disabled = true;
+    status.textContent = "Chargement des appareils…";
+    try {
+      const {items} = await api("/api/v1/devices");
+      for (const line of deviceLabels(items)) {
+        const row = document.createElement("li");
+        row.textContent = line;
+        list.append(row);
+      }
+      status.textContent = list.children.length ? "" : "Aucun appareil enregistré.";
+    } catch {
+      status.textContent = "La liste des appareils est indisponible sur ce serveur.";
     } finally {
       button.disabled = false;
     }

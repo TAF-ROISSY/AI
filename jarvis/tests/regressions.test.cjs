@@ -16,7 +16,7 @@ function worker(fetch) {
       addEventListener: (name, handler) => handlers.set(name, handler),
     },
     caches: {
-      keys: async () => ["jarvis-v20", "jarvis-v21", "another-app"],
+      keys: async () => ["jarvis-v21", "jarvis-v22", "another-app"],
       delete: async (name) => deleted.push(name),
       open: async () => ({ match: async () => fallback }),
     },
@@ -29,7 +29,7 @@ test("le cache hors ligne se limite à l'interface publique de JARVIS", async ()
   let activation;
   handlers.get("activate")({ waitUntil: (task) => { activation = task; } });
   await activation;
-  assert.deepEqual(deleted, ["jarvis-v20"]);
+  assert.deepEqual(deleted, ["jarvis-v21"]);
 
   function dispatch(path, headers = []) {
     let response;
@@ -186,4 +186,17 @@ test("le détail budgétaire distingue les charges et les réservations", () => 
                                       {charged_cents: -1, pending_cents: 1}]);
   assert.equal(rows.length, 1);
   assert.match(rows[0], /IA · m1 : 0,12\s*€ confirmé, 0,05\s*€ réservé/);
+});
+
+test("le tableau des appareils distingue les accès révoqués et les diagnostics absents", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf("  function deviceLabels(");
+  const scope = vm.createContext({});
+  vm.runInContext(source.slice(start, source.indexOf("  const commandCenter =", start)), scope);
+  const lines = scope.deviceLabels([
+    {label: "Mac", active: true, system: "Darwin", architecture: "arm64"},
+    {label: "Windows", active: false},
+    {label: "Invalide"},
+  ]);
+  assert.deepEqual(Array.from(lines), ["Mac · Autorisé · Darwin arm64", "Windows · Inactif · Aucun diagnostic reçu"]);
 });

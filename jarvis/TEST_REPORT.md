@@ -26,3 +26,5 @@ Troisième passage : 58 tests locaux réussis (9 JavaScript et 49 Python). La re
 Recettes locales supplémentaires : 62 tests réussis (10 JavaScript et 52 Python). Le parcours HTTP vérifie la comparaison de fournisseurs simulés et la validation unique d’un rappel. Le test MCP démarre un vrai processus local et vérifie ses réponses JSON-RPC. Les essais d’iCloud et des embeddings utilisent des doubles.
 
 Lot fil d’alertes et retour arrière : 64 tests locaux réussis. Exercice indépendant avec l’archive réelle de `7806cd8`, vérification de la note sauvegardée et 62 tests réussis dans la copie restaurée. Aucun service AWS ni fournisseur réel appelé.
+
+Recette de diagnostic : 66 tests locaux réussis. Un processus agent transmet le diagnostic par HTTP local, le propriétaire peut le consulter et un nouvel envoi du même appareil est refusé après arrêt. Aucun appareil distant ni service AWS utilisé.

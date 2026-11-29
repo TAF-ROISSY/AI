@@ -22,6 +22,42 @@ class Devices:
             db.execute("CREATE TABLE IF NOT EXISTS device_control (id INTEGER PRIMARY KEY, stopped INTEGER NOT NULL)")
             db.execute("INSERT INTO device_control VALUES (1,0) ON CONFLICT (id) DO NOTHING")
 
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS device_status (
+                    id TEXT PRIMARY KEY, system TEXT NOT NULL, architecture TEXT NOT NULL,
+                    seen_at INTEGER NOT NULL
+                )
+            """)
+
+    def report(self, credential, now, status):
+        identity = self.require(credential, now)
+        if (not isinstance(status, dict) or set(status) != {"system", "architecture"}
+                or any(not isinstance(value, str) or not 1 <= len(value) <= 40
+                       for value in status.values())):
+            raise ValueError("Diagnostic invalide")
+        with closing(sqlite3.connect(self.path)) as db, db:
+            cursor = db.execute("""
+                INSERT INTO device_status(id,system,architecture,seen_at)
+                SELECT id,?,?,? FROM device WHERE id=? AND revoked=0 AND expires>?
+                    AND (SELECT stopped FROM device_control WHERE id=1)=0
+                ON CONFLICT(id) DO UPDATE SET system=excluded.system,
+                    architecture=excluded.architecture, seen_at=excluded.seen_at
+            """, (status["system"], status["architecture"], now, identity, now))
+            if cursor.rowcount != 1:
+                raise PermissionError("Appareil non autorisé")
+        return identity
+
+    def statuses(self, claims, now):
+        self.owner.require(claims)
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute("""
+                SELECT device.id,label,expires,revoked,system,architecture,seen_at
+                FROM device LEFT JOIN device_status USING(id)
+                ORDER BY device.rowid DESC LIMIT 25
+            """).fetchall()
+        return [{**dict(row), "active": row["revoked"] == 0 and row["expires"] > now} for row in rows]
+
     def stop(self, claims):
         """Bloque les accès futurs. Les jetons existants sont révoqués."""
         self.owner.require(claims)
