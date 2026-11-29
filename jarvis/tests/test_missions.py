@@ -31,3 +31,11 @@ class MissionsTest(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             self.assertEqual(sorted(pool.map(self.store.tick, [100, 100])), [0, 1])
         self.assertEqual(len(self.store.list(inbox=True)), 1)
+
+    def test_recurring_mission_skips_missed_intervals_after_restart(self):
+        self.store.schedule("Récurrent", 100, repeat_seconds=60)
+        restarted = Missions(self.path)
+        self.assertEqual(restarted.tick(245), 1)
+        self.assertEqual(restarted.tick(245), 0)
+        self.assertEqual(restarted.list()[0]["due"], 280)
+        self.assertEqual(len(restarted.list(inbox=True)), 1)

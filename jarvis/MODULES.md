@@ -51,3 +51,13 @@ Avancement du lot : **60 % (3/5)**. Les formats sont testés avec réponses simu
 - Restant : sauvegarde chiffrée et recette de restauration de la base complète sur l'hôte privé.
 
 Avancement du lot : **60 % (3/5)**.
+
+## JAR-006 · Missions
+
+- Réalisé : planification, priorité, annulation et suivi local.
+- Réalisé : reprise persistante et traitement atomique des rappels.
+- Réalisé : rappels périodiques sans rafale après une interruption.
+- Restant : moteur d'opérations externes avec approbations et reprise contrôlée.
+- Restant : supervision continue sur hôte permanent et rapport nocturne.
+
+Avancement du lot : **60 % (3/5)**. La reprise des missions locales est testée sur SQLite.
