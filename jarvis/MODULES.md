@@ -81,3 +81,13 @@ Avancement du lot : **60 % (3/5)**. Les routes sont testées avec un transport s
 - Restant : raccordement du briefing à l'interface, essai des comptes et restitution vocale.
 
 Avancement du lot : **20 % (1/5)**. L'agrégateur est testé sur un jeu fictif.
+
+## JAR-009 · Agents Mac et Windows
+
+- Réalisé : capacités locales bornées aux informations système et à des dossiers configurés.
+- Réalisé : point d'entrée local exécutable et journal JSON, testé sur Mac.
+- Restant : enrôlement, connexion distante authentifiée et révocation.
+- Restant : arrêt d'urgence et capacités d'automatisation explicitement autorisées.
+- Restant : essais sur Windows et sur le réseau de recette.
+
+Avancement du lot : **40 % (2/5)**.

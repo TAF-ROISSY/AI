@@ -70,3 +70,16 @@ class OperationsTest(unittest.TestCase):
         self.assertEqual(channels(0, "normal", night), ("inbox",))
         self.assertEqual(channels(0, "normal", night, critical_allowed=True), ("inbox", "push"))
         self.assertEqual(channels(1, "drive", morning), ("inbox", "voice"))
+
+    def test_agent_cli_lists_a_folder_selected_at_launch(self):
+        import io
+        import json
+        from jarvis.server.agent_cli import run
+
+        with TemporaryDirectory() as directory:
+            (Path(directory) / "note.txt").touch()
+            out, audit = io.StringIO(), io.StringIO()
+            run(["list", directory], output=out, journal=audit)
+            self.assertEqual(json.loads(out.getvalue()), ["note.txt"])
+            self.assertEqual([json.loads(line)["event"] for line in audit.getvalue().splitlines()],
+                             ["authorized", "completed"])
