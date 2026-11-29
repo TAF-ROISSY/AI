@@ -38,3 +38,21 @@ class MemoryTest(unittest.TestCase):
             self.assertEqual(import_file(database, "personal", file), 0)
             self.assertEqual(Memory(database).search("personal")[0]["source"], "Claude")
             self.assertEqual(Memory(database).search("work"), [])
+
+    def test_export_separates_realms_and_refuses_overwrite(self):
+        from jarvis.server.export_memory import export_file
+        from jarvis.server.import_memory import import_file
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory)
+            source, destination = path / "memory.sqlite", path / "export.json"
+            memory = Memory(source)
+            memory.remember("personal", "Un souvenir", "Note")
+            memory.remember("work", "Un dossier", "TAF")
+            self.assertEqual(export_file(source, "personal", destination), 1)
+            with self.assertRaises(FileExistsError):
+                export_file(source, "work", destination)
+            restored = path / "restored.sqlite"
+            self.assertEqual(import_file(restored, "personal", destination), 1)
+            self.assertEqual(Memory(restored).search("personal")[0]["body"], "Un souvenir")
+            self.assertEqual(Memory(restored).search("work"), [])

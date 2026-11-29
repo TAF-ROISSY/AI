@@ -41,3 +41,13 @@ Avancement du lot : **60 % (3/5)**. Tests locaux sur l'interruption au toucher, 
 - Restant : vérification des modèles, tarifs et réponses avec des comptes réels.
 
 Avancement du lot : **60 % (3/5)**. Les formats sont testés avec réponses simulées. Références [OpenAI](https://developers.openai.com/api/docs/guides/migrate-to-responses), [Claude](https://platform.claude.com/docs/en/api/beta/messages/create) et [Gemini](https://ai.google.dev/api/generate-content).
+
+## JAR-005 · Mémoire
+
+- Réalisé : mémoire persistante, provenance et séparation par univers.
+- Réalisé : recherche textuelle, déduplication et suppression ciblée.
+- Réalisé : import et export des notes. Une restauration par réimport a été testée sur un petit lot.
+- Restant : recherche sémantique, correction versionnée et rapprochement des contradictions.
+- Restant : sauvegarde chiffrée et recette de restauration de la base complète sur l'hôte privé.
+
+Avancement du lot : **60 % (3/5)**.

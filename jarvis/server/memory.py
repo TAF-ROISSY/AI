@@ -71,6 +71,15 @@ class Memory:
             """, (realm, query.strip().casefold(), limit))
             return [dict(row) for row in rows]
 
+    def export_notes(self, realm):
+        """Itère sur un seul univers dans le format réimportable."""
+        self._check_realm(realm)
+        with closing(sqlite3.connect(self.path)) as db:
+            for text, source in db.execute(
+                "SELECT body, source FROM memory WHERE realm = ? ORDER BY id", (realm,)
+            ):
+                yield {"text": text, "source": source}
+
     def delete(self, realm, item_id):
         self._check_realm(realm)
         with closing(sqlite3.connect(self.path)) as db, db:
