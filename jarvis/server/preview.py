@@ -21,6 +21,7 @@ from .memory import Memory
 from .mission_commands import handle
 from .missions import Missions
 from .owner import Owner
+from .provider_config import configured_routes
 from .routing import ProviderUnavailable, compare, complete
 from .web_push import configured_push
 
@@ -352,12 +353,13 @@ def main():
     if not key:
         parser.error("Définir JARVIS_PREVIEW_KEY avant le démarrage")
     try:
+        routes = configured_routes(os.environ)
         push, public_key = configured_push(args.database, Owner(PREVIEW_OWNER["iss"], PREVIEW_OWNER["sub"]), os.environ)
     except ImportError:
         parser.error("Le transport Web Push nécessite les dépendances optionnelles")
     except ValueError as error:
         parser.error(str(error))
-    with make_server(args.port, key, args.database, push=push, push_public_key=public_key) as server:
+    with make_server(args.port, key, args.database, routes=routes, push=push, push_public_key=public_key) as server:
         print(f"http://127.0.0.1:{server.server_port}/jarvis/", flush=True)
         server.service_actions = lambda: server.missions.tick(int(time.time()))
         shutdown = threading.Event()
