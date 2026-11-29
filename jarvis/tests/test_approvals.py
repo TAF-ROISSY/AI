@@ -30,3 +30,19 @@ class ApprovalsTest(unittest.TestCase):
             with ThreadPoolExecutor(max_workers=2) as workers:
                 self.assertEqual(set(workers.map(execute, range(2))), {"fait", "déjà traité"})
             run.assert_called_once_with({"text": "immutable"})
+
+    def test_uncertain_action_can_be_reconciled_without_reexecution(self):
+        with TemporaryDirectory() as directory:
+            run = Mock(side_effect=TimeoutError())
+            store = Approvals(Path(directory) / "db.sqlite", Owner("issuer", "me"),
+                              Connectors({"draft.prepare": Operation("draft", run)}, Mock()))
+            identity, rights = {"iss": "issuer", "sub": "me"}, {"draft"}
+            action = store.propose(identity, "draft.prepare", {}, 100, permissions=rights)
+            with self.assertRaises(TimeoutError):
+                store.approve(identity, action, 1, permissions=rights)
+            self.assertEqual(store.get(identity, action)["state"], "uncertain")
+            self.assertTrue(store.reconcile(identity, action, happened=False, evidence="Vérification manuelle"))
+            self.assertEqual(store.get(identity, action)["state"], "not_executed")
+            with self.assertRaises(ValueError):
+                store.approve(identity, action, 2, permissions=rights)
+            run.assert_called_once()

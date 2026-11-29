@@ -17,6 +17,26 @@ class Approvals:
                 )
             """)
 
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS approval_reconciliation (
+                    action_id TEXT PRIMARY KEY, evidence TEXT NOT NULL
+                )
+            """)
+
+    def reconcile(self, claims, action_id, *, happened, evidence):
+        """Enregistre une vérification humaine sans relancer l'opération."""
+        self.owner.require(claims)
+        if type(happened) is not bool or not isinstance(evidence, str) or not 1 <= len(evidence.strip()) <= 500:
+            raise ValueError("Une vérification et sa référence sont requises")
+        with closing(sqlite3.connect(self.path)) as db, db:
+            state = "done" if happened else "not_executed"
+            cursor = db.execute("UPDATE approval SET state=? WHERE id=? AND state='uncertain'",
+                                (state, action_id))
+            if cursor.rowcount != 1:
+                return False
+            db.execute("INSERT INTO approval_reconciliation VALUES (?,?)", (action_id, evidence.strip()))
+        return True
+
     def propose(self, claims, operation, payload, expires, *, permissions):
         self.owner.require(claims)
         if operation not in self.registry.available(permissions):
