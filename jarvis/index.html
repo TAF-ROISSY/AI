@@ -256,6 +256,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   </div>
   <div class="sec">
     <h3>VOIX</h3>
+    <label class="f" for="voiceSel">Voix</label>
     <select id="voiceSel" style="width:100%;padding:11px 12px;margin-top:8px;border:1px solid var(--line);background:rgba(1,8,16,.8);color:var(--text);font:500 16px 'Rajdhani'">
       <option value="Remi">Rémi — homme, posé (conseillé)</option>
       <option value="Florian">Florian — homme, dynamique</option>
@@ -264,6 +265,10 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       <option value="Celine">Céline — femme</option>
       <option value="phone">Voix du téléphone (hors ligne)</option>
     </select>
+    <label class="f" for="voiceRate">Vitesse de lecture</label>
+    <input id="voiceRate" type="range" min=".75" max="1.5" step=".05" value="1">
+    <label class="f" for="voiceVolume">Volume de la voix</label>
+    <input id="voiceVolume" type="range" min="0" max="1" step=".05" value="1">
     <div class="row2" style="margin-top:8px"><button class="btn" id="voiceTest">ÉCOUTER</button></div>
   </div>
   <div class="sec">
@@ -823,9 +828,14 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     setCaption("");
     if (R.mode === "speak") setMode("idle");
   }
+  function voiceSetting(key, minimum, maximum) {
+    const value = Number(store.get(key, "1"));
+    return Number.isFinite(value) ? Math.min(maximum, Math.max(minimum, value)) : 1;
+  }
   function phoneVoice(text, after, turn) {
     if (!("speechSynthesis" in window) || !text) { setMode("idle"); return; }
-    const u = new SpeechSynthesisUtterance(text); u.lang = "fr-FR"; u.rate = 1.04; u.pitch = .95;
+    const u = new SpeechSynthesisUtterance(text); u.lang = "fr-FR"; u.rate = voiceSetting("voiceRate", .75, 1.5) * 1.04; u.pitch = .95;
+    u.volume = voiceSetting("voiceVolume", 0, 1);
     const fr = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("fr"));
     u.voice = fr.find((v) => /Thomas|Premium|Enhanced|Google/i.test(v.name)) || fr[0] || null;
     R.env = null; setCaption(text);
@@ -871,6 +881,8 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       const envelope = await envelopeOf(blob);
       if (turn !== voiceTurn) return;
       audio.src = URL.createObjectURL(blob);
+      audio.playbackRate = voiceSetting("voiceRate", .75, 1.5);
+      audio.volume = voiceSetting("voiceVolume", 0, 1);
       R.env = envelope;  // amplitude réelle, synchronisée sur la lecture
       setCaption(text);
       audio.onplay = () => setMode("speak");
@@ -1071,6 +1083,9 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     finally { $("tafLogin").disabled = false; }
   };
   $("tafLogout").onclick = () => { store.del("taf"); showTaf(); $("status").textContent = "Déconnecté de TAF OPS."; refreshSys(); };
+  for (const id of ["voiceRate", "voiceVolume"]) {
+    $(id).addEventListener("input", (event) => store.set(id, event.target.value));
+  }
   $("voiceSel").onchange = (e) => store.set("voice", e.target.value);
   $("voiceTest").onclick = () => { unlockAudio(); speak("Bonjour Christophe. Tous les systèmes sont opérationnels. Que puis-je faire pour vous ?"); };
   $("share").onchange = (e) => { store.set("share", e.target.checked ? "1" : "0"); refreshSys(); };
@@ -1078,7 +1093,10 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     const F = readLS("foulee_v1"), C = readLS("english_copilot_v1");
     return `Foulée : ${F ? (F.activities || []).length + " activités" : "non trouvée sur cet iPhone"} · Co-Pilot : ${C ? (C.history || []).length + " sessions" : "non trouvé"}. Envoyé seulement quand ta question concerne le sport, l’anglais ou un bilan.`;
   }
-  function openSettings() { $("voiceSel").value = store.get("voice") || "Remi"; $("share").checked = store.get("share") !== "0"; $("persoInfo").textContent = persoInfo();
+  function openSettings() {
+    $("voiceRate").value = voiceSetting("voiceRate", .75, 1.5);
+    $("voiceVolume").value = voiceSetting("voiceVolume", 0, 1);
+    $("voiceSel").value = store.get("voice") || "Remi"; $("share").checked = store.get("share") !== "0"; $("persoInfo").textContent = persoInfo();
     $("srv").value = store.get("url"); $("key").value = store.get("key"); $("ckey").value = store.get("ckey");
     $("status").textContent = ""; try { showTaf(); } catch {} dlg.showModal(); }
   $("openSettings").onclick = openSettings;

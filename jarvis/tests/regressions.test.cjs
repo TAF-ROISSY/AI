@@ -126,3 +126,17 @@ test("la PWA autorise les orientations portrait et paysage", () => {
   assert.equal(manifest.orientation, undefined);
   assert.equal(manifest.scope, "./");
 });
+
+test("la vitesse et le volume vocaux restent dans la plage autorisée", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  let value = "2";
+  const scope = vm.createContext({store: {get: () => value}});
+  const start = source.indexOf("  function voiceSetting(");
+  vm.runInContext(source.slice(start, source.indexOf("  function phoneVoice(", start)), scope);
+  assert.equal(scope.voiceSetting("voiceRate", .75, 1.5), 1.5);
+  value = "0";
+  assert.equal(scope.voiceSetting("voiceRate", .75, 1.5), .75);
+  assert.equal(scope.voiceSetting("voiceVolume", 0, 1), 0);
+  value = "invalide";
+  assert.equal(scope.voiceSetting("voiceVolume", 0, 1), 1);
+});

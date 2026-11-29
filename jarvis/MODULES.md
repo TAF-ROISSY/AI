@@ -21,3 +21,13 @@ Avancement de ce lot : **60 % (3/5)**. Le test automatisé vérifie le choix d'�
 - Restant : recette d'installation et de rotation sur Mac, Windows, iPhone et iPad.
 
 Avancement du lot : **40 % (2/5)**. Le manifeste et le cache sont testés, la disposition paysage reste à vérifier sur appareil.
+
+## JAR-003 · Voix
+
+- Réalisé : interruption de la synthèse au toucher et garde contre les réponses audio tardives.
+- Réalisé : mode conduite à réponses courtes et validation différée.
+- Réalisé : choix de voix, vitesse et volume persistants.
+- Restant : interruption à la voix, duplex et corrections orales.
+- Restant : recette avec un vrai micro, la voix serveur et le Bluetooth sur les appareils cibles.
+
+Avancement du lot : **60 % (3/5)**. Tests locaux sur l'interruption au toucher, la conduite et les bornes des réglages.
