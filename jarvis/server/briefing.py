@@ -24,3 +24,42 @@ def build_briefing(now, *, meetings=(), tasks=(), mail=(), limit=5):
                   for item in sorted(pending, key=due)[:limit]],
         "mail": [{"title": item["title"], "source": item["source"]} for item in urgent[:limit]],
     }
+
+
+def microsoft_briefing(client, claims, now, end, task_list, *, limit=5):
+    """Convertit les lectures Graph en résumé borné. Signale les valeurs omises."""
+    mail, calendar = client.inbox(claims), client.calendar(claims, now, end)
+    tasks = client.tasks(claims, task_list)
+    omitted = 0
+
+    def items(page, title, date):
+        nonlocal omitted
+        for item in page["items"]:
+            if not isinstance(item.get(title), str):
+                omitted += 1
+                continue
+            field = item.get(date)
+            if not isinstance(field, dict):
+                omitted += 1
+                continue
+            try:
+                stamp = datetime.fromisoformat(field["dateTime"].replace("Z", "+00:00"))
+                if stamp.utcoffset() is None:
+                    if field.get("timeZone") not in {"UTC", "Etc/UTC"}:
+                        raise ValueError()
+                    stamp = stamp.replace(tzinfo=timezone.utc)
+            except (AttributeError, KeyError, TypeError, ValueError):
+                omitted += 1
+                continue
+            yield {"title": item[title], "when": stamp, "status": "open"}
+
+    meetings = {**calendar, "items": [item for item in calendar["items"] if not item.get("isCancelled")]}
+    open_tasks = {**tasks, "items": [item for item in tasks["items"]
+                                   if item.get("status") in {"notStarted", "inProgress", "waitingOnOthers", "deferred"}]}
+    unread = [{"title": item["subject"], "source": item["id"], "urgent": True, "read": False}
+              for item in mail["items"] if item.get("importance") == "high" and item.get("isRead") is False
+              and isinstance(item.get("subject"), str) and isinstance(item.get("id"), str)]
+    result = build_briefing(now, meetings=list(items(meetings, "subject", "start")),
+                            tasks=list(items(open_tasks, "title", "dueDateTime")), mail=unread, limit=limit)
+    return {**result, "partial": any(page.get("truncated") for page in (mail, calendar, tasks)),
+            "undated_or_invalid": omitted}
