@@ -369,6 +369,12 @@ class Preview(BaseHTTPRequestHandler):
         elif command == "/reponses":
             reply = self.server.followups.inspect(self.server.executive.graph, PREVIEW_OWNER, int(time.time()),
                                                  alert=self.server.missions.ingest_alert)
+        elif command == "/rappels-agenda":
+            count, unavailable = self.server.executive.calendar_alerts(
+                PREVIEW_OWNER, datetime.now(timezone.utc), alert=self.server.missions.ingest_alert)
+            reply = f"{count} nouveau(x) rappel(s) de rendez-vous."
+            if unavailable:
+                reply += " Vérification partielle : " + ", ".join(unavailable) + "."
         elif command == "/briefing":
             reply = self.server.executive.briefing(PREVIEW_OWNER, datetime.now(timezone.utc))
         elif command == "/brouillon":

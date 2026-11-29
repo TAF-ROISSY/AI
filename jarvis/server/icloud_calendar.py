@@ -99,10 +99,10 @@ class ICloudCalendar:
                         finish = (begin[0] + timedelta(days=1), True)
                     if begin[0] >= end or (finish[0] <= start if finish else begin[0] < start):
                         continue
-                    items.append((begin[0], str(event.get("SUMMARY", ""))[:300], begin[1]))
+                    items.append((begin[0], str(event.get("SUMMARY", ""))[:300], begin[1], str(event.get("UID", ""))[:500]))
         items.sort()
-        return {"items": [{"when": stamp.isoformat(), "title": title, "all_day": all_day}
-                          for stamp, title, all_day in items[:limit]],
+        return {"items": [{"when": stamp.isoformat(), "title": title, "all_day": all_day, "id": identity}
+                          for stamp, title, all_day, identity in items[:limit]],
                 "truncated": len(items) > limit, "omitted": omitted}
 
     @staticmethod

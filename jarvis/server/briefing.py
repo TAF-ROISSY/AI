@@ -26,6 +26,20 @@ def build_briefing(now, *, meetings=(), tasks=(), mail=(), limit=5):
     }
 
 
+def microsoft_datetime(field):
+    if not isinstance(field, dict):
+        raise ValueError("Date Microsoft invalide")
+    try:
+        stamp = datetime.fromisoformat(field["dateTime"].replace("Z", "+00:00"))
+        if stamp.utcoffset() is None:
+            if field.get("timeZone") not in {"UTC", "Etc/UTC"}:
+                raise ValueError()
+            stamp = stamp.replace(tzinfo=timezone.utc)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        raise ValueError("Date Microsoft invalide") from None
+    return stamp
+
+
 def microsoft_briefing(client, claims, now, end, task_list, *, limit=5):
     """Convertit les lectures Graph en résumé borné. Signale les valeurs omises."""
     mail, calendar = client.inbox(claims), client.calendar(claims, now, end)
@@ -38,17 +52,9 @@ def microsoft_briefing(client, claims, now, end, task_list, *, limit=5):
             if not isinstance(item.get(title), str):
                 omitted += 1
                 continue
-            field = item.get(date)
-            if not isinstance(field, dict):
-                omitted += 1
-                continue
             try:
-                stamp = datetime.fromisoformat(field["dateTime"].replace("Z", "+00:00"))
-                if stamp.utcoffset() is None:
-                    if field.get("timeZone") not in {"UTC", "Etc/UTC"}:
-                        raise ValueError()
-                    stamp = stamp.replace(tzinfo=timezone.utc)
-            except (AttributeError, KeyError, TypeError, ValueError):
+                stamp = microsoft_datetime(item.get(date))
+            except ValueError:
                 omitted += 1
                 continue
             yield {"title": item[title], "when": stamp, "status": "open"}

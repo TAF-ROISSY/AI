@@ -28,3 +28,21 @@ class ExecutiveTest(unittest.TestCase):
                                                      datetime(2026, 11, 29, 9, tzinfo=timezone.utc))
         self.assertIn("29/11 12:00 · Réunion", text)
         self.assertIn("résultats partiels", text)
+
+    def test_calendar_reminders_are_deduplicated_across_checks(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from jarvis.server.missions import Missions
+
+        with TemporaryDirectory() as directory:
+            inbox = Missions(Path(directory) / "db.sqlite")
+            now = datetime(2026, 11, 29, 9, tzinfo=timezone.utc)
+            calendar, graph = Mock(), Mock()
+            calendar.events.return_value = {"items": [{"id": "I1", "title": "iCloud",
+                "all_day": False, "when": "2026-11-29T09:20:00+00:00"}]}
+            graph.calendar.return_value = {"items": [{"id": "G1", "subject": "Outlook",
+                "start": {"timeZone": "UTC", "dateTime": "2026-11-29T09:10:00"}}]}
+            assistant = Executive(calendar=calendar, graph=graph)
+            self.assertEqual(assistant.calendar_alerts({}, now, alert=inbox.ingest_alert), (2, []))
+            self.assertEqual(assistant.calendar_alerts({}, now, alert=inbox.ingest_alert), (0, []))
+            self.assertEqual(len(inbox.list(inbox=True)), 2)

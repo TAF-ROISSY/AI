@@ -1,9 +1,10 @@
 """Briefing et brouillon en lecture seule, sans transmission à un modèle."""
 
 from datetime import datetime, timedelta
+from hashlib import sha256
 from zoneinfo import ZoneInfo
 
-from .briefing import microsoft_briefing
+from .briefing import microsoft_briefing, microsoft_datetime
 from .followups import valid_conversation
 from .icloud import ICloudMail
 from .icloud_calendar import ICloudCalendar
@@ -30,6 +31,44 @@ class Executive:
             if len(rows) == 10:
                 break
         return "\n".join(rows) or "Aucun fil Outlook disponible."
+
+    def calendar_alerts(self, claims, now, *, alert):
+        until = now + timedelta(minutes=30)
+        events, unavailable = [], []
+        if self.graph:
+            try:
+                page = self.graph.calendar(claims, now, until)
+                for item in page["items"]:
+                    if not item.get("isCancelled"):
+                        try:
+                            start = microsoft_datetime(item.get("start"))
+                        except ValueError:
+                            continue
+                        events.append(("microsoft", item.get("id"), item.get("subject"), start))
+                if page.get("truncated"):
+                    unavailable.append("Microsoft (résultat partiel)")
+            except (RuntimeError, ValueError):
+                unavailable.append("Microsoft")
+        if self.calendar:
+            try:
+                page = self.calendar.events(claims, now, until, limit=25)
+                for item in page["items"]:
+                    if not item["all_day"]:
+                        events.append(("icloud", item.get("id"), item["title"], datetime.fromisoformat(item["when"])))
+                if page.get("truncated") or page.get("omitted"):
+                    unavailable.append("iCloud (résultat partiel)")
+            except (RuntimeError, ValueError):
+                unavailable.append("iCloud")
+
+        count = 0
+        for source, identity, title, start in events:
+            if not isinstance(identity, str) or not identity or not now <= start < until:
+                continue
+            stable = sha256(f"{identity}\n{int(start.timestamp())}".encode()).hexdigest()
+            detail = f"Rendez-vous à {start.astimezone(PARIS):%H:%M} · {str(title or '(sans titre)')[:300]}"
+            _, inserted = alert("calendar-" + source, stable, detail, int(now.timestamp()))
+            count += int(inserted)
+        return count, unavailable
 
     def briefing(self, claims, now):
         lines = ["Briefing JARVIS · " + now.astimezone(PARIS).strftime("%d/%m/%Y %H:%M")]
