@@ -37,6 +37,9 @@ class PreviewTest(unittest.TestCase):
 
             def write(base):
                 self.assertIn(b'id="reactor"', request(base, "/jarvis/"))
+                with self.assertRaises(HTTPError) as forbidden:
+                    urlopen(Request(base + "/health", headers={"Host": "external.invalid"}), timeout=2)
+                self.assertEqual(forbidden.exception.code, 403)
                 self.assertEqual(json.loads(request(base, "/health"))["version"], "recette-locale")
                 self.assertEqual(json.loads(request(base, "/api/v1/actions")), [])
                 self.assertEqual(json.loads(request(base, "/api/v1/budget"))["monthly_remaining_cents"], 2000)

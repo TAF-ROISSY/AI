@@ -28,6 +28,19 @@ ASSETS = {
 
 
 class Preview(BaseHTTPRequestHandler):
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        port = self.server.server_port
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        if port == 80:
+            hosts.update({"127.0.0.1", "localhost"})
+        values = self.headers.get_all("Host") or []
+        if len(values) != 1 or values[0].lower() not in hosts:
+            self.send_json(403, {"detail": "Adresse de recette locale requise"})
+            return False
+        return True
+
     def send_data(self, status, content, media_type):
         self.send_response(status)
         self.send_header("Content-Type", media_type)
