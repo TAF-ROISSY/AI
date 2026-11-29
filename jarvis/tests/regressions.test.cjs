@@ -149,3 +149,13 @@ test("le centre de commande affiche le budget en euros et refuse un solde invali
   assert.match(scope.formatBudget({monthly_remaining_cents: 1234, test_remaining_cents: 0}), /12,34\s*€/);
   assert.throws(() => scope.formatBudget({monthly_remaining_cents: -1, test_remaining_cents: 0}));
 });
+
+test("les sous-titres suivent le temps de lecture ou le mot annoncé", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf("  function captionIndex(");
+  const scope = vm.createContext({});
+  vm.runInContext(source.slice(start, source.indexOf("  function updateCaption(", start)), scope);
+  assert.equal(scope.captionIndex(10, 2, 4, null), 5);
+  assert.equal(scope.captionIndex(10, 4, 4, null), 9);
+  assert.equal(scope.captionIndex(10, 100, 4, 2), 2);
+});

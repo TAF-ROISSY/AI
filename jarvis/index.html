@@ -362,13 +362,32 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     const t = R.t;
     return .35 + .3 * Math.abs(Math.sin(t * 6.3)) * (.6 + .4 * Math.sin(t * 1.7)) + .1 * Math.sin(t * 13.1);
   }
-  let capWords = [], capKey = "";
-  function setCaption(text) { capWords = (text || "").split(/\s+/).filter(Boolean); capKey = ""; $("caption").classList.toggle("on", !!capWords.length); }
+  let capWords = [], capKey = "", capTimer, capStart = 0, capIndex = null;
+  function setCaption(text) {
+    clearInterval(capTimer);
+    capWords = (text || "").split(/\s+/).filter(Boolean);
+    capKey = "";
+    capIndex = null;
+    $("caption").classList.remove("on");
+    if (!capWords.length) $("caption").textContent = "";
+  }
+  function startCaptions() {
+    capStart = performance.now();
+    clearInterval(capTimer);
+    updateCaption();
+    capTimer = setInterval(updateCaption, 150);
+  }
+  function captionIndex(total, elapsed, duration, boundary) {
+    if (boundary !== null) return Math.min(total - 1, boundary);
+    const length = Number.isFinite(duration) && duration > 0 ? duration : Math.max(4, total * .38);
+    return Math.min(total - 1, Math.max(0, Math.floor(elapsed / length * total)));
+  }
   function updateCaption() {
-    if (!capWords.length) return;
-    if (R.mode !== "speak") { $("caption").classList.remove("on"); return; }
-    const prog = audio.duration && !audio.paused ? audio.currentTime / audio.duration : (R.t % 1000) / Math.max(4, capWords.length * .38);
-    const idx = Math.min(capWords.length - 1, Math.floor(prog * capWords.length));
+    if (!capWords.length || R.mode !== "speak") return;
+    $("caption").classList.add("on");
+    const serverAudio = !audio.paused && Number.isFinite(audio.duration);
+    const elapsed = serverAudio ? audio.currentTime : (performance.now() - capStart) / 1000;
+    const idx = captionIndex(capWords.length, elapsed, serverAudio ? audio.duration : null, capIndex);
     const from = Math.max(0, idx - 6), key = from + ":" + idx;
     if (key === capKey) return; capKey = key;
     $("caption").innerHTML = capWords.slice(from, idx + 7).map((w, i) => from + i <= idx ? `<b>${esc(w)}</b>` : esc(w)).join(" ");
@@ -468,7 +487,6 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     cx.beginPath();
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 - Math.PI / 2; cx[i ? "lineTo" : "moveTo"](Math.cos(a) * tri, Math.sin(a) * tri); }
     cx.closePath(); cx.strokeStyle = `rgba(255,255,255,${.5 + L * .5})`; cx.lineWidth = 2; cx.stroke(); cx.restore();
-    updateCaption();
   }
   let frameId;
   function frame(now) {
@@ -846,7 +864,13 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     const fr = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("fr"));
     u.voice = fr.find((v) => /Thomas|Premium|Enhanced|Google/i.test(v.name)) || fr[0] || null;
     R.env = null; setCaption(text);
-    u.onstart = () => { if (turn === voiceTurn) setMode("speak"); };
+    u.onstart = () => { if (turn === voiceTurn) { setMode("speak"); startCaptions(); } };
+    u.onboundary = (event) => {
+      if (turn === voiceTurn && event.name === "word") {
+        capIndex = text.slice(0, event.charIndex).trim().split(/\s+/).filter(Boolean).length;
+        updateCaption();
+      }
+    };
     u.onend = () => { if (turn === voiceTurn) { setMode("idle"); setCaption(""); after?.(); } };
     u.onerror = () => { if (turn === voiceTurn) { setMode("idle"); setCaption(""); } };
     speechSynthesis.speak(u);
@@ -892,7 +916,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       audio.volume = voiceSetting("voiceVolume", 0, 1);
       R.env = envelope;  // amplitude réelle, synchronisée sur la lecture
       setCaption(text);
-      audio.onplay = () => setMode("speak");
+      audio.onplay = () => { setMode("speak"); startCaptions(); };
       audio.onpause = () => { if (R.mode === "speak") setMode("idle"); setCaption(""); };
       audio.onended = () => { if (R.mode === "speak") setMode("idle"); setCaption(""); after?.(); };
       await audio.play();
