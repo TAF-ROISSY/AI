@@ -1,11 +1,12 @@
 """Lectures Microsoft Graph pour le briefing du propriétaire."""
 
 import json
-from datetime import timedelta
+from datetime import timedelta, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener
 
+from .followups import valid_conversation
 from .taf_ops import RejectRedirects
 
 
@@ -19,6 +20,15 @@ class Microsoft:
         return self._list(claims, "/me/mailFolders/inbox/messages", {
             "$select": "id,subject,importance,isRead,receivedDateTime",
             "$filter": "isRead eq false and importance eq 'high'",
+        })
+
+    def incoming_thread(self, claims, conversation, after):
+        if not valid_conversation(conversation) or after.utcoffset() is None:
+            raise ValueError("Fil Outlook ou date invalide")
+        since = after.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return self._list(claims, "/me/mailFolders/inbox/messages", {
+            "$select": "id,receivedDateTime",
+            "$filter": f"conversationId eq '{conversation}' and receivedDateTime gt {since}",
         })
 
     def calendar(self, claims, start, end):

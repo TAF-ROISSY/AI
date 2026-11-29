@@ -18,6 +18,7 @@ from .connectors import Connectors, Operation
 from .conversations import Conversations
 from .devices import Devices
 from .executive import Executive, configured_executive, draft_reply
+from .followups import FollowUps
 from .memory import Memory
 from .mission_commands import handle
 from .missions import Missions
@@ -349,6 +350,19 @@ class Preview(BaseHTTPRequestHandler):
                 return
             model = result["model"]
             reply = result["reply"]
+        elif command == "/suivre-reponse":
+            conversation, minutes, title = (argument.strip().split(maxsplit=2) + ["", ""])[:3]
+            try:
+                if not minutes.isascii() or not minutes.isdecimal() or len(minutes) > 5:
+                    raise ValueError()
+                self.server.followups.add(conversation, int(minutes), title, int(time.time()))
+            except ValueError:
+                self.send_json(400, {"detail": "Utiliser /suivre-reponse ID_OUTLOOK MINUTES OBJET"})
+                return
+            reply = "Suivi Outlook enregistré. Utilise /reponses pour le vérifier."
+        elif command == "/reponses":
+            reply = self.server.followups.inspect(self.server.executive.graph, PREVIEW_OWNER, int(time.time()),
+                                                 alert=self.server.missions.ingest_alert)
         elif command == "/briefing":
             reply = self.server.executive.briefing(PREVIEW_OWNER, datetime.now(timezone.utc))
         elif command == "/brouillon":
@@ -408,6 +422,7 @@ def make_server(port, key, database, *, routes=(), push=None, push_public_key=No
     server.push_public_key = push_public_key if push is not None else None
     server.budget = Budget(database)
     server.conversations = Conversations(database)
+    server.followups = FollowUps(database)
     server.owner_sessions = Sessions(database)
     server.memory = memory
     server.missions = missions
