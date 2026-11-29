@@ -272,6 +272,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       <option value="Celine">Céline — femme</option>
       <option value="phone">Voix du téléphone (hors ligne)</option>
     </select>
+    <label class="f" for="reviewDictation"><input id="reviewDictation" type="checkbox"> Relire les dictées en mode écrit avant envoi</label>
     <label class="f" for="voiceRate">Vitesse de lecture</label>
     <input id="voiceRate" type="range" min=".75" max="1.5" step=".05" value="1">
     <label class="f" for="voiceVolume">Volume de la voix</label>
@@ -1023,8 +1024,19 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
         if (voiceMode()) { speak("Pardon, je n'ai pas compris. Pouvez-vous répéter ?", continueConversation); return; }
         micError("Je n’ai pas compris, peux-tu répéter ?"); return;
       }
-      input.value = d.text; autosize(); ask(d.text, true);
+      submitDictation(d.text);
     } catch (e) { input.placeholder = "Votre demande, monsieur ?"; micError("Transcription impossible : " + e.message); }
+  }
+
+  function submitDictation(text) {
+    input.value = text;
+    autosize();
+    if (convMode === "text" && store.get("reviewDictation") === "1") {
+      setMode("idle");
+      input.focus();
+      return;
+    }
+    ask(text, true);
   }
 
   function toggleMic() {
@@ -1055,7 +1067,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       if (recState) return;
       listening = false; mic.classList.remove("on"); input.placeholder = "Votre demande, monsieur ?";
       if (R.mode === "listen") setMode("idle");
-      if (input.value.trim()) ask(input.value, true);
+      if (input.value.trim()) submitDictation(input.value);
       else if (!failed) micError(heard ? "Je n’ai pas compris, peux-tu répéter ?" : MIC_ERR["no-speech"]);
     };
     try { rec.start(); } catch (err) { store.set("stt", "server"); startServerRecording(); }
@@ -1114,6 +1126,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     finally { $("tafLogin").disabled = false; }
   };
   $("tafLogout").onclick = () => { store.del("taf"); showTaf(); $("status").textContent = "Déconnecté de TAF OPS."; refreshSys(); };
+  $("reviewDictation").onchange = (event) => store.set("reviewDictation", event.target.checked ? "1" : "0");
   for (const id of ["voiceRate", "voiceVolume"]) {
     $(id).addEventListener("input", (event) => store.set(id, event.target.value));
   }
@@ -1125,6 +1138,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     return `Foulée : ${F ? (F.activities || []).length + " activités" : "non trouvée sur cet iPhone"} · Co-Pilot : ${C ? (C.history || []).length + " sessions" : "non trouvé"}. Envoyé seulement quand ta question concerne le sport, l’anglais ou un bilan.`;
   }
   function openSettings() {
+    $("reviewDictation").checked = store.get("reviewDictation") === "1";
     $("voiceRate").value = voiceSetting("voiceRate", .75, 1.5);
     $("voiceVolume").value = voiceSetting("voiceVolume", 0, 1);
     $("voiceSel").value = store.get("voice") || "Remi"; $("share").checked = store.get("share") !== "0"; $("persoInfo").textContent = persoInfo();

@@ -159,3 +159,20 @@ test("les sous-titres suivent le temps de lecture ou le mot annoncé", () => {
   assert.equal(scope.captionIndex(10, 4, 4, null), 9);
   assert.equal(scope.captionIndex(10, 100, 4, 2), 2);
 });
+
+test("la dictée est modifiable en mode écrit sans interrompre le mode conduite", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf("  function submitDictation(");
+  const calls = [];
+  const scope = vm.createContext({
+    input: {focus: () => calls.push("focus")}, store: {get: () => "1"}, convMode: "text",
+    autosize() {}, setMode() {}, ask: (text, voice) => calls.push([text, voice])
+  });
+  vm.runInContext(source.slice(start, source.indexOf("  function toggleMic(", start)), scope);
+  scope.submitDictation("À relire");
+  assert.equal(scope.input.value, "À relire");
+  assert.deepEqual(calls, ["focus"]);
+  scope.convMode = "drive";
+  scope.submitDictation("À envoyer");
+  assert.deepEqual(calls[1], ["À envoyer", true]);
+});
