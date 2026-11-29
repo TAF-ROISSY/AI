@@ -74,8 +74,13 @@ class Budget:
                     COALESCE(SUM(CASE WHEN month = ? AND charged IS NULL THEN reserved END), 0)
                 FROM ai_usage
             """, (month, month)).fetchone()
+        def threshold(committed, limit):
+            return max((level for level in (50, 75, 90, 100) if committed * 100 >= limit * level), default=0)
+
         return {
             "month": month, "currency": "EUR", "monthly_limit_cents": self.MONTHLY_LIMIT,
+            "monthly_alert_percent": threshold(monthly, self.MONTHLY_LIMIT),
+            "test_alert_percent": threshold(testing, self.TEST_LIMIT),
             "test_limit_cents": self.TEST_LIMIT, "monthly_committed_cents": monthly,
             "test_committed_cents": testing, "monthly_pending_cents": pending,
             "monthly_remaining_cents": max(0, self.MONTHLY_LIMIT - monthly),

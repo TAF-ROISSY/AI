@@ -1137,7 +1137,11 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       throw new Error("Données budgétaires invalides");
     }
     const eur = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-    return `Disponible ce mois : ${eur.format(monthly / 100)} · Tests : ${eur.format(testing / 100)}`;
+    const alerts = [];
+    if ([50, 75, 90, 100].includes(data.monthly_alert_percent)) alerts.push(`mois ${data.monthly_alert_percent} %`);
+    if ([50, 75, 90, 100].includes(data.test_alert_percent)) alerts.push(`tests ${data.test_alert_percent} %`);
+    const warning = alerts.length ? " · Seuils atteints : " + alerts.join(", ") : "";
+    return `Disponible ce mois : ${eur.format(monthly / 100)} · Tests : ${eur.format(testing / 100)}${warning}`;
   }
   const commandCenter = $("commandCenter");
   const commandHistory = $("commandHistory");

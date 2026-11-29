@@ -46,3 +46,5 @@ class BudgetTest(unittest.TestCase):
         self.assertEqual(status["monthly_pending_cents"], 100)
         self.assertEqual(status["monthly_remaining_cents"], 1875)
         self.assertEqual(status["test_remaining_cents"], 100)
+        self.assertEqual(status["test_alert_percent"], 50)
+        self.assertEqual(status["monthly_alert_percent"], 0)
