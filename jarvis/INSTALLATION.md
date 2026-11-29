@@ -44,3 +44,15 @@ Depuis la révision Git retenue, utiliser `sh jarvis/tests/package-preview.sh /c
 Pour reprendre un fil en recette, ouvrir le centre de commande puis **Reprendre un fil récent**. Pour corriger une note, effectuer `/notes MOT` puis `/corriger-note ID NOUVEAU TEXTE`. Le rapport nocturne est disponible sous `/alertes-nuit`.
 
 Le dialogue local accepte `/proposer-rappel 5 Appeler le cabinet`. La carte de validation doit être confirmée avant l'enregistrement. `/comparer openai anthropic TEXTE` compare des routes configurées par l'intégrateur. Le démarrage standard ne configure aucun fournisseur. Le connecteur iCloud en lecture requiert un compte autorisé et un mot de passe d'application conservé côté serveur.
+
+### Exercice de retour arrière
+
+Depuis le dépôt courant, préparer une recette indépendante avec le paquet précédent, son empreinte et la sauvegarde compatible :
+
+```sh
+python3 -m jarvis.server.rollback /chemin/jarvis-precedent.tar EMPREINTE_SHA256 /chemin/sauvegarde.sqlite /chemin/nouvelle-recette
+```
+
+Le dossier de destination doit être nouveau. Ouvrir ce dossier et exécuter `sh jarvis/tests/check.sh`. Pour lancer cette révision, suivre les instructions de recette ci-dessus avec le fichier `memory.sqlite` préparé dans ce dossier. La commande ne bascule aucun service actif. Comparer les données et les comportements avant toute décision de bascule sur l'hôte privé.
+
+Dans la recette actuelle, **Commandes → Alertes** ouvre les rappels non lus. **Marquer comme lue** retire l'alerte du fil partagé. La commande `/alertes` reste disponible.

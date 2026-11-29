@@ -28,7 +28,8 @@ def prepare(archive, expected, backup, destination):
             for member in members:
                 name = PurePosixPath(member.name)
                 if (member.name in names or not name.parts or name.parts[0] != "jarvis"
-                        or ".." in name.parts or "\\" in member.name or str(name) != member.name
+                        or ".." in name.parts or "\\" in member.name or ":" in member.name
+                        or str(name) != member.name
                         or not (member.isdir() or member.isfile())):
                     raise ValueError("Archive incompatible avec la recette")
                 names.add(member.name)

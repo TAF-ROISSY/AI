@@ -24,3 +24,5 @@ Deuxième passage du 29 novembre 2026 : 47 tests locaux réussis, dont les parco
 Troisième passage : 58 tests locaux réussis (9 JavaScript et 49 Python). La recette HTTP couvre notamment les corrections de notes depuis le dialogue et le refus d'une adresse d'hôte extérieure. Les appels TAF OPS, Microsoft et IA restent simulés.
 
 Recettes locales supplémentaires : 62 tests réussis (10 JavaScript et 52 Python). Le parcours HTTP vérifie la comparaison de fournisseurs simulés et la validation unique d’un rappel. Le test MCP démarre un vrai processus local et vérifie ses réponses JSON-RPC. Les essais d’iCloud et des embeddings utilisent des doubles.
+
+Lot fil d’alertes et retour arrière : 64 tests locaux réussis. Exercice indépendant avec l’archive réelle de `7806cd8`, vérification de la note sauvegardée et 62 tests réussis dans la copie restaurée. Aucun service AWS ni fournisseur réel appelé.

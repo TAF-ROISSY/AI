@@ -206,3 +206,10 @@ Les critères d'avancement restent à 41 sur 75. Le troisième passage ferme une
 | 014 | Détail par modèle des charges confirmées et des réservations affiché dans le centre de commande. | Agrégations par mission et connecteur et mesure de tous les appels réels. |
 
 La grille demeure à 41 critères sur 75. L'autorisation de production est distincte de ces essais. Les paramètres [iCloud Mail](https://support.apple.com/en-us/102525) sont documentés par Apple.
+
+## Fil d’alertes et exercice de retour arrière
+
+- **JAR-011 · 60 % (3/5)** : le centre de commande charge les alertes non lues et permet de les marquer comme lues. Le test HTTP couvre l'autorisation, la répétition sans effet supplémentaire et la disparition du fil non lu. La livraison push et vocale et la recette inter-appareils restent ouvertes.
+- **JAR-015 · 60 % (3/5)** : le retour arrière vérifie l'empreinte du paquet, extrait la révision dans un dossier neuf et restaure la base SQLite. Exercé avec le vrai commit `7806cd8` et une base fictive. Préproduction et restauration sur l'hôte privé restent ouvertes.
+
+Les pourcentages de la grille principale sont inchangés.
