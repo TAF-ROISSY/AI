@@ -218,7 +218,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   <p id="commandStatus" role="status"></p>
   <div class="command-links">
     <button class="btn" data-prompt="/missions">Missions</button>
-    <button class="btn" data-prompt="/alertes">Alertes</button>
+    <button class="btn" id="commandAlerts" aria-expanded="false" aria-controls="commandAlertPanel">Alertes</button>
     <button class="btn" data-prompt="/chercher">Mémoire</button>
     <button class="btn" data-prompt="Quelles sont mes tâches prioritaires ?">Tâches</button>
     <button class="btn" data-prompt="Quels sont mes prochains rendez-vous ?">Calendrier</button>
@@ -226,6 +226,11 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <button class="btn" id="commandConnections">Applications et réglages</button>
     <button class="btn" id="commandConversation">Conversation en cours</button>
   </div>
+  <section id="commandAlertPanel" class="command-detail" hidden aria-labelledby="commandAlertTitle">
+    <h3 id="commandAlertTitle">Alertes non lues</h3>
+    <p id="commandAlertsStatus" role="status"></p>
+    <ul class="command-history" id="commandAlertItems"></ul>
+  </section>
   <p id="commandModel"></p>
   <details class="command-detail"><summary>Activité de la conversation</summary><ol class="command-history" id="commandHistory"></ol><button class="btn" id="commandSync">Charger le fil depuis le serveur</button><p id="commandSyncStatus" role="status"></p><button type="button" class="btn" id="commandRecent">Reprendre un fil récent</button><ul id="commandSessions"></ul></details>
   <details class="command-detail"><summary>Budget et sécurité</summary>
@@ -1190,6 +1195,9 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     $("commandBudgetModels").replaceChildren();
     $("commandSyncStatus").textContent = "";
     $("commandSessions").replaceChildren();
+    $("commandAlertPanel").hidden = true;
+    $("commandAlerts").setAttribute("aria-expanded", "false");
+    $("commandAlertItems").replaceChildren();
     $("commandStatus").textContent = !navigator.onLine ? "Hors connexion" :
       activeReports.size ? `${activeReports.size} rapport(s) en cours` : "Aucun rapport en cours";
     $("commandModel").textContent = $("modelInfo").textContent || "Aucun modèle utilisé dans ce fil.";
@@ -1215,6 +1223,51 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       status.textContent = "L’historique est indisponible sur ce serveur.";
     } finally {
       button.disabled = false;
+    }
+  };
+  $("commandAlerts").onclick = async () => {
+    const trigger = $("commandAlerts"), status = $("commandAlertsStatus");
+    const list = $("commandAlertItems");
+    $("commandAlertPanel").hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    list.replaceChildren();
+    if (!cfg().url || !cfg().key) {
+      status.textContent = "Configure l’accès pour consulter les alertes.";
+      return;
+    }
+    trigger.disabled = true;
+    status.textContent = "Chargement des alertes…";
+    try {
+      const {items} = await api("/api/v1/alerts");
+      for (const item of items.slice(0, 25)) {
+        if (!item || typeof item.detail !== "string" || typeof item.id !== "string"
+            || !/^[a-z0-9-]{1,80}$/.test(item.id)) continue;
+        const row = document.createElement("li"), text = document.createElement("p");
+        const read = document.createElement("button");
+        text.textContent = item.detail;
+        read.type = "button";
+        read.className = "btn";
+        read.textContent = "Marquer comme lue";
+        read.onclick = async () => {
+          read.disabled = true;
+          try {
+            await api(`/api/v1/alerts/${encodeURIComponent(item.id)}/read`, {method: "POST"});
+            row.remove();
+            status.textContent = list.children.length ? "Alerte marquée comme lue." : "Aucune alerte non lue.";
+            (list.querySelector("button") || trigger).focus();
+          } catch {
+            status.textContent = "Impossible de marquer cette alerte comme lue.";
+            read.disabled = false;
+          }
+        };
+        row.append(text, read);
+        list.append(row);
+      }
+      status.textContent = list.children.length ? "" : "Aucune alerte non lue.";
+    } catch {
+      status.textContent = "Le fil d’alertes est indisponible sur ce serveur.";
+    } finally {
+      trigger.disabled = false;
     }
   };
   $("commandRecent").onclick = async () => {

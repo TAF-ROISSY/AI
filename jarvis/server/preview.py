@@ -118,6 +118,15 @@ class Preview(BaseHTTPRequestHandler):
             else:
                 self.send_json(200, {"items": items})
             return
+        if self.path.startswith("/api/v1/alerts/"):
+            key, separator, action = self.path.removeprefix("/api/v1/alerts/").partition("/")
+            if separator and action == "read" and 1 <= len(key) <= 80 and all(
+                char in "0123456789abcdefghijklmnopqrstuvwxyz-" for char in key
+            ) and self.server.missions.mark_read(key, int(time.time())):
+                self.send_json(200, {"read": True})
+            else:
+                self.send_json(404, {"detail": "Alerte introuvable"})
+            return
         if self.path.startswith("/api/v1/actions/"):
             parts = self.path.split("/")
             if len(parts) != 6 or not parts[4].isalnum() or parts[5] not in {"confirm", "reject"}:

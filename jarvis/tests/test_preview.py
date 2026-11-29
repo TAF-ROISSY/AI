@@ -92,7 +92,12 @@ class PreviewTest(unittest.TestCase):
                 self.assertIn("Rappel de recette", result["reply"])
                 inbox = json.loads(request(base, "/api/v1/alerts"))["items"]
                 self.assertEqual([item["detail"] for item in inbox], ["Rappel de recette"])
-                request(base, "/api/v1/chat", "/alerte-lue " + inbox[0]["id"])
+                read = "/api/v1/alerts/" + inbox[0]["id"] + "/read"
+                with self.assertRaises(HTTPError) as forbidden:
+                    request(base, read, "", key="invalid")
+                self.assertEqual(forbidden.exception.code, 401)
+                self.assertTrue(json.loads(request(base, read, ""))["read"])
+                self.assertTrue(json.loads(request(base, read, ""))["read"])
                 self.assertEqual(json.loads(request(base, "/api/v1/alerts"))["items"], [])
 
             run(write)
