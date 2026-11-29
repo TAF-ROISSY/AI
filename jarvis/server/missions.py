@@ -87,6 +87,16 @@ class Missions:
                 rows = db.execute("SELECT * FROM mission ORDER BY due DESC, id LIMIT 25")
             return [dict(row) for row in rows]
 
+    def night_report(self, start, end):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute("""
+                SELECT id, detail, finished FROM mission
+                WHERE state='done' AND finished>=? AND finished<?
+                ORDER BY finished DESC, id LIMIT 25
+            """, (start, end))
+            return [dict(row) for row in rows]
+
     def mark_read(self, mission_id, now):
         with closing(sqlite3.connect(self.path)) as db, db:
             result = db.execute("""

@@ -1,6 +1,6 @@
 """Commandes texte intégrées à la recette locale."""
 
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -24,6 +24,14 @@ def handle(missions, command, argument, now):
         return "Rappel annulé." if missions.cancel(argument.strip()) else "Rappel à venir introuvable."
     if command == "/alerte-lue":
         return "Alerte marquée comme lue." if missions.mark_read(argument.strip(), now) else "Alerte introuvable."
+    if command == "/alertes-nuit":
+        moment = datetime.fromtimestamp(now, PARIS)
+        end_date = moment.date() + timedelta(days=1) if moment.hour >= 23 else moment.date()
+        start = datetime.combine(end_date - timedelta(days=1), time(23), PARIS)
+        end = datetime.combine(end_date, time(7), PARIS)
+        missions.tick(now)
+        rows = missions.night_report(int(start.timestamp()), min(now + 1, int(end.timestamp())))
+        return "\n".join(row["detail"] for row in rows) or "Aucune alerte dans la plage de nuit."
     if command in {"/missions", "/alertes"}:
         missions.tick(now)
         rows = missions.list(inbox=command == "/alertes")
