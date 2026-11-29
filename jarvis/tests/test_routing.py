@@ -50,3 +50,21 @@ class RoutingTest(unittest.TestCase):
             self.assertEqual(results[0]["reply"], "A")
             self.assertIn("error", results[1])
             second.assert_not_called()
+
+    def test_collaboration_sends_bounded_draft_and_books_both_attempts(self):
+        from unittest.mock import Mock
+        from jarvis.server.routing import collaborate
+
+        initial = Mock(return_value=("Réponse initiale", 10))
+        reviewer = Mock(return_value=("Réponse vérifiée", 12))
+        routes = [
+            Route("first", "m1", frozenset({"personal"}), 50, initial),
+            Route("second", "m2", frozenset({"personal"}), 50, reviewer),
+        ]
+        with TemporaryDirectory() as directory:
+            budget = Budget(Path(directory) / "db.sqlite")
+            result = collaborate(routes, budget, "collab", "personal", "Question", ["first", "second"], is_test=True)
+            self.assertTrue(result["reviewed"])
+            self.assertEqual(result["reply"], "Réponse vérifiée")
+            self.assertIn('"brouillon": "Réponse initiale"', reviewer.call_args.args[1])
+            self.assertEqual(budget.overview()["test_remaining_cents"], 178)

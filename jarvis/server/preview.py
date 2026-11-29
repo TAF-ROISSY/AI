@@ -23,7 +23,7 @@ from .mission_commands import handle
 from .missions import Missions
 from .owner import Owner
 from .provider_config import configured_routes
-from .routing import ProviderUnavailable, compare, complete
+from .routing import ProviderUnavailable, collaborate, compare, complete
 from .sessions import Sessions
 from .web_push import configured_push
 
@@ -270,22 +270,29 @@ class Preview(BaseHTTPRequestHandler):
             pending.append({"id": action, "summary": f"Planifier dans {minutes} min : {detail.strip()}",
                             "expires_at": datetime.fromtimestamp(expires, timezone.utc).isoformat()})
             reply = "Rappel préparé. Valide l’action pour le planifier."
-        elif command == "/comparer":
+        elif command in {"/comparer", "/collaborer"}:
             left, right, prompt = (argument.strip().split(maxsplit=2) + ["", ""])[:3]
             if not prompt or left not in {"openai", "anthropic", "gemini"} or right not in {"openai", "anthropic", "gemini"} or left == right:
-                self.send_json(400, {"detail": "Utiliser /comparer FOURNISSEUR1 FOURNISSEUR2 TEXTE avec deux fournisseurs distincts"})
+                self.send_json(400, {"detail": f"Utiliser {command} FOURNISSEUR1 FOURNISSEUR2 TEXTE avec deux fournisseurs distincts"})
                 return
             try:
-                results = compare(self.server.routes, self.server.budget, uuid4().hex, "personal",
-                                  prompt, [left, right], is_test=True)
+                if command == "/comparer":
+                    results = compare(self.server.routes, self.server.budget, uuid4().hex, "personal",
+                                      prompt, [left, right], is_test=True)
+                    model = "COMPARAISON IA"
+                    reply = "\n\n".join(f"{row['provider']} : {row.get('reply') or row.get('error')}" for row in results)
+                else:
+                    result = collaborate(self.server.routes, self.server.budget, uuid4().hex, "personal",
+                                         prompt, [left, right], is_test=True)
+                    model = result["model"]
+                    review = "Réponse relue" if result["reviewed"] else "Relecture indisponible"
+                    reply = f"{review}.\n\n{result['reply']}"
             except BudgetExceeded:
                 self.send_json(429, {"detail": "Plafond des tests IA atteint"})
                 return
             except (ProviderUnavailable, ValueError):
                 self.send_json(503, {"detail": "Comparaison IA indisponible"})
                 return
-            model = "COMPARAISON IA"
-            reply = "\n\n".join(f"{row['provider']} : {row.get('reply') or row.get('error')}" for row in results)
         elif command == "/ia":
             if not self.server.routes:
                 self.send_json(503, {"detail": "Aucun fournisseur IA configuré en recette"})

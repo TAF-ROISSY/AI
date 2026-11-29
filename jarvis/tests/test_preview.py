@@ -77,6 +77,9 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(json.loads(request(base, "/api/v1/budget"))["test_remaining_cents"], 175)
                 comparison = json.loads(request(base, "/api/v1/chat", "/comparer openai anthropic Bonjour"))
                 self.assertEqual(comparison["reply"], "openai : BONJOUR\n\nanthropic : bonjour")
+                revised = json.loads(request(base, "/api/v1/chat", "/collaborer openai anthropic Vérifie ma demande"))
+                self.assertTrue(revised["reply"].startswith("Réponse relue."))
+                self.assertEqual(revised["model"], "test-claude")
                 proposed = json.loads(request(base, "/api/v1/chat", "/proposer-rappel 60 Valider"))
                 action_id = proposed["pending_actions"][0]["id"]
                 before = json.loads(request(base, "/api/v1/connectors/missions.list", ""))["items"]
