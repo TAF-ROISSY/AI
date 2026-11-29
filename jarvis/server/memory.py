@@ -19,6 +19,48 @@ class Memory:
                 )
             """)
 
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS memory_revision (
+                    id INTEGER PRIMARY KEY, note_id INTEGER NOT NULL REFERENCES memory(id) ON DELETE CASCADE,
+                    realm TEXT NOT NULL, body TEXT NOT NULL, source TEXT NOT NULL,
+                    replaced_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+
+    def revise(self, realm, item_id, body, source):
+        self._check_realm(realm)
+        if not isinstance(body, str) or not isinstance(source, str):
+            raise ValueError("Texte et provenance requis")
+        body, source = body.strip(), source.strip()
+        if not 1 <= len(body) <= 20000 or not 1 <= len(source) <= 200:
+            raise ValueError("Texte ou provenance invalide")
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            previous = db.execute("SELECT body, source FROM memory WHERE realm = ? AND id = ?",
+                                  (realm, item_id)).fetchone()
+            if previous is None:
+                return False
+            if previous == (body, source):
+                return True
+            db.execute("INSERT INTO memory_revision (note_id, realm, body, source) VALUES (?, ?, ?, ?)",
+                       (item_id, realm, *previous))
+            try:
+                db.execute("UPDATE memory SET body = ?, source = ? WHERE realm = ? AND id = ?",
+                           (body, source, realm, item_id))
+            except sqlite3.IntegrityError:
+                raise ValueError("Une note identique existe déjà") from None
+        return True
+
+    def history(self, realm, item_id):
+        self._check_realm(realm)
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute("""
+                SELECT body, source, replaced_at FROM memory_revision WHERE realm = ? AND note_id = ?
+                ORDER BY id DESC LIMIT 25
+            """, (realm, item_id))
+            return [dict(row) for row in rows]
+
     @staticmethod
     def _check_realm(realm):
         if realm not in ("personal", "work"):
@@ -83,5 +125,6 @@ class Memory:
     def delete(self, realm, item_id):
         self._check_realm(realm)
         with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("PRAGMA foreign_keys = ON")
             cursor = db.execute("DELETE FROM memory WHERE realm = ? AND id = ?", (realm, item_id))
             return cursor.rowcount == 1

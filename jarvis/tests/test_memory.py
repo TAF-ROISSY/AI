@@ -56,3 +56,16 @@ class MemoryTest(unittest.TestCase):
             self.assertEqual(import_file(restored, "personal", destination), 1)
             self.assertEqual(Memory(restored).search("personal")[0]["body"], "Un souvenir")
             self.assertEqual(Memory(restored).search("work"), [])
+
+    def test_correction_is_versioned_and_deletion_erases_history(self):
+        with TemporaryDirectory() as directory:
+            memory = Memory(Path(directory) / "memory.sqlite")
+            memory.remember("personal", "Avant", "source 1")
+            note_id = memory.search("personal")[0]["id"]
+            self.assertFalse(memory.revise("work", note_id, "Non", "source 2"))
+            self.assertTrue(memory.revise("personal", note_id, "Après", "source 2"))
+            self.assertEqual(memory.search("personal")[0]["body"], "Après")
+            self.assertEqual(memory.history("personal", note_id)[0]["body"], "Avant")
+            self.assertEqual(memory.history("work", note_id), [])
+            memory.delete("personal", note_id)
+            self.assertEqual(memory.history("personal", note_id), [])
