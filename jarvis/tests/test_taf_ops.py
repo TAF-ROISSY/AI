@@ -83,3 +83,19 @@ class TafOpsTest(unittest.TestCase):
                 self.assertTrue(self.http.open.call_args.args[0].full_url.endswith(path))
         with self.assertRaises(ValueError):
             self.client.read(OWNER, "case_workspace")
+
+    def test_download_uses_pinned_storage_without_taf_authorization(self):
+        self.client = TafOps("https://taf.example.test", owner_issuer=OWNER["iss"], owner_subject=OWNER["sub"],
+                             token=self.token, audit=self.audit, opener=self.http,
+                             document_hosts={"bucket.example.test"})
+        self.http.open.side_effect = [
+            Response(b'{"case_id":"C1","key":"cases/C1/doc.pdf","name":"doc.pdf"}'),
+            Response(b'{"download_url":"https://bucket.example.test/doc?signature=mock"}'),
+            Response(b"PDF", "application/pdf"),
+        ]
+        self.assertEqual(self.client.document(OWNER, "D1"), b"PDF")
+        metadata, signer, storage = [call.args[0] for call in self.http.open.call_args_list]
+        self.assertEqual(signer.get_method(), "POST")
+        self.assertTrue(signer.full_url.endswith("/documents/download-url"))
+        self.assertEqual(metadata.get_header("Authorization"), "Bearer test-token")
+        self.assertIsNone(storage.get_header("Authorization"))

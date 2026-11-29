@@ -41,7 +41,7 @@ def segment(value):
 
 
 class TafOps:
-    def __init__(self, base_url, *, owner_issuer, owner_subject, token, audit, opener=None):
+    def __init__(self, base_url, *, owner_issuer, owner_subject, token, audit, opener=None, document_hosts=()):
         origin = urlsplit(base_url)
         if (origin.scheme != "https" or not origin.hostname or origin.username is not None
                 or origin.password is not None or origin.query or origin.fragment
@@ -50,6 +50,7 @@ class TafOps:
         if not callable(token) or not callable(audit):
             raise ValueError("Identité du propriétaire, accès TAF et audit requis")
         self._base = base_url.rstrip("/")
+        self._document_hosts = frozenset(document_hosts)
         self._owner = Owner(owner_issuer, owner_subject)
         self._token = token
         self._audit = audit
@@ -106,12 +107,47 @@ class TafOps:
         self._audit("completed", resource)
         return result
 
-    def _get(self, url):
+    def document(self, identity, reference):
+        item = self.read(identity, "documents", reference=reference)
+        case_id, key = item.get("case_id"), item.get("key")
+        if not self._document_hosts or not case_id or not isinstance(key, str):
+            raise TafError(400, "Téléchargement de cette pièce indisponible")
+        segment(case_id)
+        if not key.startswith(f"cases/{case_id}/"):
+            raise TafError(400, "La pièce ne correspond pas au dossier")
+        self._audit("requested", "document_body")
+        try:
+            result = self._get(self._base + "/documents/download-url",
+                               payload={"case_id": case_id, "key": key, "name": item.get("name") or "document"})
+            url = result.get("download_url")
+            parsed = urlsplit(url) if isinstance(url, str) else urlsplit("")
+            if (parsed.scheme != "https" or parsed.netloc not in self._document_hosts
+                    or parsed.fragment or not parsed.path):
+                raise TafError(502, "Destination de téléchargement refusée")
+            # La requête vers le stockage ne reçoit jamais le jeton TAF OPS.
+            with self._opener.open(Request(url, method="GET"), timeout=20) as response:
+                data = response.read(MAX_BYTES + 1)
+            if len(data) > MAX_BYTES:
+                raise TafError(413, "Pièce trop volumineuse")
+        except (URLError, TimeoutError, OSError):
+            self._audit("failed", "document_body")
+            raise TafError(502, "Pièce momentanément indisponible") from None
+        except TafError:
+            self._audit("failed", "document_body")
+            raise
+        self._audit("completed", "document_body")
+        return data
+
+    def _get(self, url, *, payload=None):
         token = self._token()
         if not isinstance(token, str) or not token or not token.isascii() or not token.isprintable() or " " in token:
             raise TafError(503, "Identité TAF OPS indisponible")
-        request = Request(url, headers={"Accept": "application/json", "Authorization": "Bearer " + token},
-                          method="GET")
+        headers = {"Accept": "application/json", "Authorization": "Bearer " + token}
+        body = None
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
+            body = json.dumps(payload).encode()
+        request = Request(url, data=body, headers=headers, method="GET" if body is None else "POST")
         try:
             with self._opener.open(request, timeout=15) as response:
                 if response.headers.get_content_type() != "application/json":
