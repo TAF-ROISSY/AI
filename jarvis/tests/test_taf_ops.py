@@ -68,3 +68,18 @@ class TafOpsTest(unittest.TestCase):
 
     def test_production_redirect_handler_declines_redirects(self):
         self.assertIsNone(RejectRedirects().redirect_request(None, None, 302, "", {}, "https://other.test"))
+
+    def test_extended_business_routes_and_workspace_scope(self):
+        routes = [
+            ("case_workspace", "DOS 1", "/cases/DOS%201/workspace"),
+            ("litigations", None, "/litigations"),
+            ("finance_stats", None, "/finance/stats"),
+            ("consignes", None, "/consignes"),
+        ]
+        for resource, reference, path in routes:
+            with self.subTest(resource=resource):
+                self.http.open.return_value = Response(b"{}")
+                self.client.read(OWNER, resource, reference=reference)
+                self.assertTrue(self.http.open.call_args.args[0].full_url.endswith(path))
+        with self.assertRaises(ValueError):
+            self.client.read(OWNER, "case_workspace")

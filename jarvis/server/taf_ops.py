@@ -26,6 +26,8 @@ ENTITIES = {
     "clients": "/clients", "cases": "/cases", "invoices": "/invoices",
     "documents": "/documents", "quotes": "/quotations", "tariffs": "/tariffs",
     "prospects": "/sales_prospects", "incidents": "/incidents",
+    "transport_requests": "/transport-requests", "consignes": "/consignes",
+    "prelevements": "/prelevements", "client_requests": "/client-requests",
 }
 
 
@@ -60,6 +62,12 @@ class TafOps:
             path = "/finance/recovery"
             if reference is not None:
                 path += "/clients/" + segment(reference)
+        elif resource == "case_workspace":
+            path = "/cases/" + segment(reference) + "/workspace"
+        elif resource in {"litigations", "finance_stats"}:
+            if reference is not None:
+                raise ValueError("Référence non prise en charge pour cette liste")
+            path = "/litigations" if resource == "litigations" else "/finance/stats"
         elif resource in ENTITIES:
             path = ENTITIES[resource]
             if reference is not None:

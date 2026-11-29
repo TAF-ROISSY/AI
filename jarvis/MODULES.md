@@ -61,3 +61,13 @@ Avancement du lot : **60 % (3/5)**.
 - Restant : supervision continue sur hôte permanent et rapport nocturne.
 
 Avancement du lot : **60 % (3/5)**. La reprise des missions locales est testée sur SQLite.
+
+## JAR-007 · TAF OPS
+
+- Réalisé : contrôle de l'identité propriétaire et connecteur HTTPS sortant.
+- Réalisé : lectures directes des clients, dossiers, factures, devis, recouvrement, prospects, tarifs et métadonnées documentaires.
+- Réalisé : espace dossier avec pièces et communications référencées, statistiques, litiges et consignes via les API existantes.
+- Restant : lecture des pièces binaires, inventaire des données hors API et opérations métier approuvées.
+- Restant : vérification du périmètre complet et des réponses réelles avec les habilitations du propriétaire.
+
+Avancement du lot : **60 % (3/5)**. Les routes sont testées avec un transport simulé.
