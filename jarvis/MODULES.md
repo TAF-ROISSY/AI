@@ -76,11 +76,11 @@ Avancement du lot : **60 % (3/5)**. Les routes sont testées avec un transport s
 
 - Réalisé : agrégation bornée des rendez-vous, tâches ouvertes et courriels urgents non lus pour le briefing.
 - Réalisé : adaptateur Microsoft Graph en lecture pour Outlook, agenda et To Do, avec jeton à configurer.
-- Restant : adaptateur iCloud et validation CalDAV/IMAP.
-- Restant : brouillons, suivi des réponses et rappels de calendrier.
+- Restant : recette CalDAV/IMAP sur compte réel. Les deux adaptateurs iCloud sont codés et leurs formats sont testés localement.
+- Réalisé : brouillons, suivi des nouveaux messages Outlook et rappels de calendrier.
 - Restant : raccordement du briefing à l'interface, essai des comptes et restitution vocale.
 
-Avancement du lot : **40 % (2/5)**. L'agrégateur et l'adaptateur sont testés avec des données fictives.
+Avancement du lot : **60 % (3/5)**. Les formats et fonctions de suivi sont testés avec des données fictives.
 
 ## JAR-009 · Agents Mac et Windows
 
@@ -240,3 +240,10 @@ La recette Chrome automatisée est incluse dans `tests/check-browser.cjs` et a r
 - **JAR-013** : sessions de recette de 15 minutes, révocables et stockées sous forme d’empreinte. La mise en service sur l’hôte privé reste distincte.
 
 Grille mise à jour : **42 critères sur 75**, soit **56 %**. Les validations externes restent à comptabiliser lors de la recette.
+
+
+## Calendrier et suivi exécutif
+
+Le connecteur CalDAV est lié à une collection iCloud configurée et utilise un analyseur iCalendar optionnel. La recette inclut les événements à heure fixe, les journées entières, l’exclusion des événements annulés et la demande d’expansion des récurrences. Le briefing reste indépendant des modèles IA. Outlook vérifie les réponses à un fil choisi et crée une seule alerte par échéance. Les rendez-vous Microsoft et iCloud alimentent le fil local trente minutes avant leur début, avec déduplication.
+
+Grille mise à jour : **43 critères sur 75**, soit **57 %**. Il reste à valider l’authentification, les formats réels des comptes et la restitution vocale. [CalDAV](https://www.rfc-editor.org/info/rfc4791/) · [Microsoft Graph](https://learn.microsoft.com/en-us/graph/api/resources/message?view=graph-rest-1.0)

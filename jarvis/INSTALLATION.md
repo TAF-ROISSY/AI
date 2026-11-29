@@ -84,3 +84,13 @@ Pour tester la demande de diagnostic, utiliser **Appareils autorisés → Demand
 La clé propriétaire locale permet d’obtenir une session de 15 minutes par `POST /api/v1/auth/session`. Le jeton retourne dans le corps de la réponse une seule fois et s’utilise avec `Authorization: Bearer …`. `POST /api/v1/auth/session/revoke` le révoque. Cette couche reste dédiée à la recette locale.
 
 Pour comparer un lot de recette à une référence, utiliser `python3 -m jarvis.server.review_release reference.json candidat.json paquet.tar --allow-file jarvis/index.html`. Les rapports exigent `tests_passed`, `security_passed` et un objet `scenarios` associant chaque identifiant à `latency_ms` et `cost_cents`. Le rapport candidat contient aussi `artifact_sha256` et `changed_files`. Utiliser des rapports issus d’une recette contrôlée. La commande statue uniquement sur la préparation d’une revue.
+
+### Calendrier iCloud et suivis
+
+Pour activer le calendrier iCloud, installer les dépendances facultatives de `jarvis/requirements-calendar.txt` avec Python 3.10 ou ultérieur. Définir côté serveur l'URL HTTPS de la collection avec `JARVIS_ICLOUD_CALDAV_URL`, en plus des identifiants iCloud dédiés. Le connecteur accepte les collections sur `caldav.icloud.com` et ses points de service CalDAV régionaux configurés. Il demande au serveur de développer les événements récurrents et compte comme omise une récurrence renvoyée sous une forme brute. `/briefing` inclut désormais cette source.
+
+- `/fils-outlook` affiche les références des fils récents.
+- `/suivre-reponse ID_OUTLOOK MINUTES OBJET` démarre le suivi d’un fil choisi à partir de maintenant.
+- `/reponses` vérifie la présence d’un nouveau message et ajoute une alerte locale si l'échéance est atteinte.
+- `/rappels-agenda` crée des rappels locaux pour les rendez-vous des trente prochaines minutes.
+- `JARVIS_EXECUTIVE_BACKGROUND=1` exécute les deux contrôles toutes les cinq minutes lorsque le serveur de recette tourne avec les comptes configurés. Les rappels n'envoient aucun mail.

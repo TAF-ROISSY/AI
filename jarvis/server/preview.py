@@ -480,6 +480,18 @@ def main():
                 except (ValueError, OSError):
                     print("Livraison Web Push indisponible", file=sys.stderr, flush=True)
 
+        def check_executive():
+            while not shutdown.wait(300):
+                now = datetime.now(timezone.utc)
+                try:
+                    server.followups.inspect(executive.graph, PREVIEW_OWNER, int(now.timestamp()),
+                                             alert=server.missions.ingest_alert)
+                    executive.calendar_alerts(PREVIEW_OWNER, now, alert=server.missions.ingest_alert)
+                except (OSError, ValueError):
+                    print("Suivi exécutif temporairement indisponible", file=sys.stderr, flush=True)
+
+        if os.environ.get("JARVIS_EXECUTIVE_BACKGROUND") == "1" and (executive.graph or executive.calendar):
+            threading.Thread(target=check_executive, daemon=True).start()
         if push is not None:
             threading.Thread(target=send_pending, daemon=True).start()
         try:
