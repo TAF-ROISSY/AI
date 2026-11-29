@@ -48,3 +48,18 @@ class BudgetTest(unittest.TestCase):
         self.assertEqual(status["test_remaining_cents"], 100)
         self.assertEqual(status["test_alert_percent"], 50)
         self.assertEqual(status["monthly_alert_percent"], 0)
+
+    def test_breakdown_survives_legacy_database_and_separates_models(self):
+        import sqlite3
+
+        with sqlite3.connect(self.path) as conn:
+            conn.execute("ALTER TABLE ai_usage DROP COLUMN provider")
+            conn.execute("ALTER TABLE ai_usage DROP COLUMN model")
+        budget = Budget(self.path)
+        budget.reserve("legacy", 10)
+        budget.reserve("new", 20, provider="fixture", model="m1")
+        budget.settle("new", 15)
+        self.assertEqual(budget.overview()["by_model"], [
+            {"provider": None, "model": None, "charged_cents": 0, "pending_cents": 10},
+            {"provider": "fixture", "model": "m1", "charged_cents": 15, "pending_cents": 0},
+        ])

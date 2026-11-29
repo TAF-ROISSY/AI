@@ -23,7 +23,7 @@ def complete(routes, budget, request_id, realm, text, *, provider=None, is_test=
         if realm not in route.realms or (provider and route.provider != provider):
             continue
         attempt = f"{request_id}:{index}"
-        if not budget.reserve(attempt, route.maximum_cents, is_test=is_test):
+        if not budget.reserve(attempt, route.maximum_cents, is_test=is_test, provider=route.provider, model=route.model):
             raise ValueError("Tentative déjà enregistrée")
         try:
             reply, charged = route.invoke(route.model, text)

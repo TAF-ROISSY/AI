@@ -26,6 +26,10 @@ class Budget:
                     charged INTEGER
                 )
             """)
+            columns = {column[1] for column in db.execute("PRAGMA table_info(ai_usage)")}
+            for name in ("provider", "model"):
+                if name not in columns:
+                    db.execute(f"ALTER TABLE ai_usage ADD COLUMN {name} TEXT")
 
     @contextmanager
     def _connect(self):
@@ -37,12 +41,15 @@ class Budget:
         finally:
             db.close()
 
-    def reserve(self, request_id, maximum, *, is_test=False):
+    def reserve(self, request_id, maximum, *, is_test=False, provider=None, model=None):
         """Réserver avant tout appel externe. False interdit un deuxième appel."""
         if not isinstance(request_id, str) or not request_id.strip():
             raise ValueError("Identifiant de requête manquant")
         if type(maximum) is not int or maximum <= 0:
             raise ValueError("Réservation positive en centimes requise")
+        if any(value is not None and (not isinstance(value, str) or not 1 <= len(value) <= 128)
+               for value in (provider, model)):
+            raise ValueError("Fournisseur ou modèle invalide")
         month = datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m")
         with self._connect() as db:
             if db.execute("SELECT 1 FROM ai_usage WHERE request_id = ?", (request_id,)).fetchone():
@@ -60,8 +67,10 @@ class Budget:
                 """).fetchone()[0]
                 if testing + maximum > self.TEST_LIMIT:
                     raise BudgetExceeded("Plafond des premiers tests atteint")
-            db.execute("INSERT INTO ai_usage VALUES (?, ?, ?, ?, NULL)",
-                       (request_id, month, int(is_test), maximum))
+            db.execute("""
+                INSERT INTO ai_usage (request_id,month,is_test,reserved,charged,provider,model)
+                VALUES (?, ?, ?, ?, NULL, ?, ?)
+            """, (request_id, month, int(is_test), maximum, provider, model))
         return True
 
     def overview(self):
@@ -74,6 +83,11 @@ class Budget:
                     COALESCE(SUM(CASE WHEN month = ? AND charged IS NULL THEN reserved END), 0)
                 FROM ai_usage
             """, (month, month)).fetchone()
+            breakdown = db.execute("""
+                SELECT provider, model, SUM(COALESCE(charged,0)),
+                       SUM(CASE WHEN charged IS NULL THEN reserved ELSE 0 END)
+                FROM ai_usage WHERE month=? GROUP BY provider, model ORDER BY provider, model
+            """, (month,)).fetchall()
         def threshold(committed, limit):
             return max((level for level in (50, 75, 90, 100) if committed * 100 >= limit * level), default=0)
 
@@ -85,6 +99,8 @@ class Budget:
             "test_committed_cents": testing, "monthly_pending_cents": pending,
             "monthly_remaining_cents": max(0, self.MONTHLY_LIMIT - monthly),
             "test_remaining_cents": max(0, self.TEST_LIMIT - testing),
+            "by_model": [{"provider": provider, "model": model, "charged_cents": paid, "pending_cents": held}
+                         for provider, model, paid, held in breakdown],
         }
 
     def settle(self, request_id, charged):
