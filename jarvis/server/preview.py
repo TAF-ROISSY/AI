@@ -148,6 +148,20 @@ class Preview(BaseHTTPRequestHandler):
         elif command == "/chercher":
             matches = self.server.memory.search("personal", argument, limit=5)
             reply = "\n".join(item["body"] for item in matches) or "Aucune note trouvée."
+        elif command == "/notes":
+            matches = self.server.memory.search("personal", argument, limit=10)
+            reply = "\n".join(f"{item['id']} · {item['body']}" for item in matches) or "Aucune note trouvée."
+        elif command == "/corriger-note":
+            reference, _, text = argument.strip().partition(" ")
+            if not reference.isascii() or not reference.isdecimal() or len(reference) > 18 or not text.strip():
+                self.send_json(400, {"detail": "Utiliser /corriger-note ID TEXTE"})
+                return
+            try:
+                updated = self.server.memory.revise("personal", int(reference), text, "correction locale")
+            except ValueError as error:
+                self.send_json(400, {"detail": str(error)})
+                return
+            reply = "Note corrigée." if updated else "Note introuvable."
         else:
             reply = handle(self.server.missions, command, argument, int(time.time()))
             if reply is None:

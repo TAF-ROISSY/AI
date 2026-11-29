@@ -63,6 +63,12 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(history[0]["message"], "/noter Point Claude")
                 result = json.loads(request(base, "/api/v1/chat", "/chercher claude"))
                 self.assertEqual(result["reply"], "Point Claude")
+                notes = json.loads(request(base, "/api/v1/chat", "/notes Claude"))
+                reference = notes["reply"].split(" · ")[0]
+                corrected = json.loads(request(base, "/api/v1/chat", f"/corriger-note {reference} Point corrigé"))
+                self.assertEqual(corrected["reply"], "Note corrigée.")
+                result = json.loads(request(base, "/api/v1/chat", "/chercher corrigé"))
+                self.assertEqual(result["reply"], "Point corrigé")
                 result = json.loads(request(base, "/api/v1/chat", "/alertes"))
                 self.assertIn("Rappel de recette", result["reply"])
                 inbox = json.loads(request(base, "/api/v1/alerts"))["items"]
