@@ -37,10 +37,10 @@ Avancement du lot : **60 % (3/5)**. Tests locaux sur l'interruption au toucher, 
 - Réalisé : routage et basculement sur indisponibilité avec contrôle de l'univers.
 - Réalisé : adaptateurs texte GPT, Claude et Gemini avec chargement des clés côté serveur, plafonds de sortie et tarification injectée.
 - Réalisé : réservation et rapprochement du coût dans le registre.
-- Restant : intégration du choix de modèle dans le dialogue et collaboration multi-IA.
+- Réalisé : choix du modèle dans le dialogue, comparaison et relecture séquentielle par deux fournisseurs explicitement sélectionnés.
 - Restant : vérification des modèles, tarifs et réponses avec des comptes réels.
 
-Avancement du lot : **60 % (3/5)**. Les formats sont testés avec réponses simulées. Références [OpenAI](https://developers.openai.com/api/docs/guides/migrate-to-responses), [Claude](https://platform.claude.com/docs/en/api/beta/messages/create) et [Gemini](https://ai.google.dev/api/generate-content).
+Avancement du lot : **80 % (4/5)**. Les formats et la collaboration sont testés avec réponses simulées. Références [OpenAI](https://developers.openai.com/api/docs/guides/migrate-to-responses), [Claude](https://platform.claude.com/docs/en/api/beta/messages/create) et [Gemini](https://ai.google.dev/api/generate-content).
 
 ## JAR-005 · Mémoire
 
@@ -230,3 +230,13 @@ La recette Chrome automatisée est incluse dans `tests/check-browser.cjs` et a r
 - **JAR-003 · 60 % (3/5)**. L’interruption par détection de voix est codée en option dans la conversation mains libres. La recette simule le microphone et vérifie le passage de la lecture à l’écoute avec les premiers échantillons. Les essais micro et casque, l’écho réel, Bluetooth et le duplex en production restent à faire.
 - **JAR-009 · 40 % (2/5)**. L’envoi du diagnostic accepte une destination distante HTTPS explicite, sans redirection ni relais proxy implicite. La route en recette reste locale. Il reste le raccordement distant et la recette Windows.
 - **JAR-011 · 60 % (3/5)**. Le navigateur sait s’abonner à un serveur configuré, et le service worker sait afficher le signal générique, même sans page active. Le stockage et la politique de remise sont testés sur un transport simulé. Le transport de livraison chiffré optionnel est codé. Un test hors réseau vérifie son chiffrement et le refus des redirections. L’intégrateur doit configurer les clés VAPID et effectuer un essai avec l’application fermée sur un appareil réel. [Spécification Push API](https://www.w3.org/TR/push-api/Overview.html)
+
+## Intégrations de recette sans AWS
+
+- **JAR-004** : démarrage optionnel des adaptateurs GPT, Claude et Gemini par configuration privée. Le dialogue sait demander une comparaison ou la relecture par un deuxième fournisseur. Aucun tarif ni secret réel fourni. Le dernier critère attend la vérification sur comptes réels.
+- **JAR-008** : briefing déclenchable depuis le dialogue, et brouillon local à relire. Les lectures Microsoft et iCloud restent à valider avec des comptes autorisés. Calendrier iCloud et suivi des réponses restent à faire.
+- **JAR-009** : parcours authentifié de demande, retrait unique et retour du diagnostic par l’agent. Vérifications natives Mac et Windows sur GitHub. Pilotage distant et recette sur les appareils du propriétaire restent ouverts.
+- **JAR-012** : comparaison d’un rapport de recette candidat à une référence sur les mêmes scénarios, en contrôlant le périmètre et l’empreinte. Collecte automatique des mesures et activation restent ouvertes.
+- **JAR-013** : sessions de recette de 15 minutes, révocables et stockées sous forme d’empreinte. La mise en service sur l’hôte privé reste distincte.
+
+Grille mise à jour : **42 critères sur 75**, soit **56 %**. Les validations externes restent à comptabiliser lors de la recette.
