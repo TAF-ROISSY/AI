@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from .briefing import microsoft_briefing
+from .followups import valid_conversation
 from .icloud import ICloudMail
 from .icloud_calendar import ICloudCalendar
 from .microsoft import Microsoft
@@ -14,6 +15,21 @@ PARIS = ZoneInfo("Europe/Paris")
 class Executive:
     def __init__(self, graph=None, task_list=None, icloud=None, calendar=None):
         self.graph, self.task_list, self.icloud, self.calendar = graph, task_list, icloud, calendar
+
+    def outlook_threads(self, claims):
+        if not self.graph:
+            return "Compte Outlook requis pour lister les fils."
+        page = self.graph.recent_threads(claims)
+        seen, rows = set(), []
+        for item in page["items"]:
+            key = item.get("conversationId")
+            if not valid_conversation(key) or key in seen:
+                continue
+            seen.add(key)
+            rows.append(f"- {str(item.get('subject') or '(sans objet)')[:200]} · {key}")
+            if len(rows) == 10:
+                break
+        return "\n".join(rows) or "Aucun fil Outlook disponible."
 
     def briefing(self, claims, now):
         lines = ["Briefing JARVIS · " + now.astimezone(PARIS).strftime("%d/%m/%Y %H:%M")]

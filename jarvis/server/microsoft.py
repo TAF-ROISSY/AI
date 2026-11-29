@@ -22,6 +22,12 @@ class Microsoft:
             "$filter": "isRead eq false and importance eq 'high'",
         })
 
+    def recent_threads(self, claims):
+        return self._list(claims, "/me/mailFolders/inbox/messages", {
+            "$select": "subject,conversationId,receivedDateTime",
+            "$orderby": "receivedDateTime desc",
+        })
+
     def incoming_thread(self, claims, conversation, after):
         if not valid_conversation(conversation) or after.utcoffset() is None:
             raise ValueError("Fil Outlook ou date invalide")

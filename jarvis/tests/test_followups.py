@@ -24,3 +24,16 @@ class FollowUpsTest(unittest.TestCase):
                           followups.inspect(graph, {"sub": "owner"}, 300, alert=missions.ingest_alert))
             self.assertEqual(followups.inspect(graph, {"sub": "owner"}, 400, alert=missions.ingest_alert),
                              "Aucun suivi de réponse en cours.")
+
+    def test_check_rotates_to_unchecked_threads_after_full_page(self):
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "db.sqlite"
+            followups = FollowUps(db)
+            for index in range(6):
+                followups.add(f"thread{index}", index, "Devis", 100)
+            graph = Mock()
+            graph.incoming_thread.return_value = {"items": [], "truncated": False}
+            followups.inspect(graph, {}, 110, alert=Mock())
+            self.assertEqual(graph.incoming_thread.call_count, 5)
+            followups.inspect(graph, {}, 120, alert=Mock())
+            self.assertEqual(graph.incoming_thread.call_args_list[5].args[1], "thread5")

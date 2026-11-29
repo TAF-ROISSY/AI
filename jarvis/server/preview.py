@@ -350,6 +350,12 @@ class Preview(BaseHTTPRequestHandler):
                 return
             model = result["model"]
             reply = result["reply"]
+        elif command == "/fils-outlook":
+            try:
+                reply = self.server.executive.outlook_threads(PREVIEW_OWNER)
+            except (RuntimeError, ValueError):
+                self.send_json(503, {"detail": "Lecture des fils Outlook indisponible"})
+                return
         elif command == "/suivre-reponse":
             conversation, minutes, title = (argument.strip().split(maxsplit=2) + ["", ""])[:3]
             try:
