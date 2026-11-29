@@ -18,3 +18,18 @@ class Owner:
                 or verified_claims.get("iss") != self.issuer
                 or verified_claims.get("sub") != self.subject):
             raise PermissionError("Accès réservé au propriétaire de JARVIS")
+
+    def from_gateway(self, event, *, scope):
+        """À utiliser uniquement sur la Lambda privée appelée par l'API HTTP autorisée."""
+        if not isinstance(scope, str) or not scope:
+            raise ValueError("Périmètre de session requis")
+        try:
+            jwt = event["requestContext"]["authorizer"]["jwt"]
+            scopes = jwt["scopes"]
+            claims = jwt["claims"]
+        except (KeyError, TypeError):
+            raise PermissionError("Session vérifiée requise") from None
+        if not isinstance(scopes, list) or scope not in scopes:
+            raise PermissionError("Périmètre de session insuffisant")
+        self.require(claims)
+        return claims
