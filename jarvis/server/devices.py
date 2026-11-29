@@ -19,6 +19,21 @@ class Devices:
                 )
             """)
 
+            db.execute("CREATE TABLE IF NOT EXISTS device_control (id INTEGER PRIMARY KEY, stopped INTEGER NOT NULL)")
+            db.execute("INSERT INTO device_control VALUES (1,0) ON CONFLICT (id) DO NOTHING")
+
+    def stop(self, claims):
+        """Bloque les accès futurs. Les jetons existants sont révoqués."""
+        self.owner.require(claims)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("UPDATE device_control SET stopped=1 WHERE id=1")
+            db.execute("UPDATE device SET revoked=1 WHERE revoked=0")
+
+    def resume(self, claims):
+        self.owner.require(claims)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("UPDATE device_control SET stopped=0 WHERE id=1")
+
     @staticmethod
     def _digest(secret):
         return hashlib.sha256(secret.encode()).hexdigest()
@@ -29,8 +44,12 @@ class Devices:
             raise ValueError("Appareil invalide")
         identity, secret = secrets.token_hex(16), secrets.token_urlsafe(32)
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute("INSERT INTO device (id,label,digest,expires) VALUES (?,?,?,?)",
-                       (identity, label.strip(), self._digest(secret), now + 30 * 86400))
+            cursor = db.execute("""
+                INSERT INTO device (id,label,digest,expires)
+                SELECT ?,?,?,? WHERE (SELECT stopped FROM device_control WHERE id=1)=0
+            """, (identity, label.strip(), self._digest(secret), now + 30 * 86400))
+            if cursor.rowcount != 1:
+                raise PermissionError("Appareils suspendus")
         return identity + "." + secret
 
     def require(self, credential, now):
@@ -38,7 +57,7 @@ class Devices:
             raise PermissionError("Appareil non autorisé")
         identity, secret = credential.split(".")
         with closing(sqlite3.connect(self.path)) as db:
-            row = db.execute("SELECT digest FROM device WHERE id=? AND revoked=0 AND expires>?",
+            row = db.execute("SELECT digest FROM device WHERE id=? AND revoked=0 AND expires>? AND (SELECT stopped FROM device_control WHERE id=1)=0",
                              (identity, now)).fetchone()
         if not row or not hmac.compare_digest(row[0], self._digest(secret)):
             raise PermissionError("Appareil non autorisé")

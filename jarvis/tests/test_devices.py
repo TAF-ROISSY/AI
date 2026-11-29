@@ -24,3 +24,21 @@ class DevicesTest(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 restarted.require(credential, 11)
             self.assertNotIn(credential.split(".")[1].encode(), path.read_bytes())
+
+    def test_emergency_stop_revokes_existing_devices_and_survives_restart(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "devices.sqlite"
+            owner, claims = Owner("issuer", "me"), {"iss": "issuer", "sub": "me"}
+            store = Devices(path, owner)
+            old = store.enroll(claims, "Mac", 10)
+            store.stop(claims)
+            restarted = Devices(path, owner)
+            with self.assertRaises(PermissionError):
+                restarted.require(old, 11)
+            with self.assertRaises(PermissionError):
+                restarted.enroll(claims, "Windows", 11)
+            restarted.resume(claims)
+            new = restarted.enroll(claims, "Windows", 12)
+            self.assertTrue(restarted.require(new, 13))
+            with self.assertRaises(PermissionError):
+                restarted.require(old, 13)
