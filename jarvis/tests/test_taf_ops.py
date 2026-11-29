@@ -28,7 +28,7 @@ class TafOpsTest(unittest.TestCase):
                              opener=self.http)
 
     def test_owner_only_before_reading_token(self):
-        for identity in ({"iss": OWNER["iss"], "sub": "other"}, {**OWNER, "iss": "other"}, {}):
+        for identity in ({"iss": OWNER["iss"], "sub": "other"}, {**OWNER, "iss": "other"}, {}, None):
             with self.assertRaises(PermissionError):
                 self.client.read(identity, "clients")
         self.token.assert_not_called()

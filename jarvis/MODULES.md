@@ -121,3 +121,13 @@ Avancement du lot : **60 % (3/5)**. Le test HTTP couvre le passage de non lu à 
 - Restant : activation et retour arrière en recette, sous validation.
 
 Avancement du lot : **40 % (2/5)**. Les filtres et décisions sont testés localement.
+
+## JAR-013 · Sécurité
+
+- Réalisé : contrôle propriétaire commun par émetteur et identifiant stable, appliqué au connecteur TAF OPS.
+- Réalisé : permissions et audit par opération, cache borné côté interface.
+- Restant : authentification forte, validation des jetons et révocation sur le serveur privé.
+- Restant : stockage chiffré et coffre de secrets raccordés.
+- Restant : audit des routes réelles et tests d'isolation sur l'hôte privé.
+
+Avancement du lot : **40 % (2/5)**. Le contrôle suppose des attributs de session déjà vérifiés.

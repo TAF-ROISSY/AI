@@ -8,6 +8,9 @@ from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
+from .owner import Owner
+
+
 class TafError(Exception):
     def __init__(self, status, message):
         super().__init__(message)
@@ -44,19 +47,21 @@ class TafOps:
                 or origin.password is not None or origin.query or origin.fragment
                 or not re.fullmatch(r"(?:/[A-Za-z0-9_-]+)*/?", origin.path)):
             raise ValueError("Adresse HTTPS de l’API TAF OPS invalide")
-        if not owner_issuer or not owner_subject or not callable(token) or not callable(audit):
+        if not callable(token) or not callable(audit):
             raise ValueError("Identité du propriétaire, accès TAF et audit requis")
         self._base = base_url.rstrip("/")
-        self._owner = owner_issuer, owner_subject
+        self._owner = Owner(owner_issuer, owner_subject)
         self._token = token
         self._audit = audit
         self._opener = opener if opener is not None else build_opener(RejectRedirects())
 
     def read(self, identity, resource, *, reference=None, client_id=None, case_id=None, include_archived=False):
         """L'identité provient uniquement d'une session déjà vérifiée côté serveur."""
-        if (identity.get("iss"), identity.get("sub")) != self._owner:
+        try:
+            self._owner.require(identity)
+        except PermissionError:
             self._audit("denied", None)
-            raise PermissionError("Accès réservé au propriétaire de JARVIS")
+            raise
 
         if resource == "receivables":
             path = "/finance/recovery"
