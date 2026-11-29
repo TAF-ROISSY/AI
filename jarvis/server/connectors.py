@@ -11,17 +11,18 @@ class Operation:
 
 
 class Connectors:
-    def __init__(self, operations, audit):
+    def __init__(self, operations, audit, *, disabled=()):
         self._operations = dict(operations)
         self._audit = audit
+        self._disabled = frozenset(disabled)
 
     def available(self, permissions):
         return sorted(name for name, operation in self._operations.items()
-                      if operation.permission in permissions)
+                      if name not in self._disabled and operation.permission in permissions)
 
     def invoke(self, name, payload, *, actor, permissions):
         operation = self._operations.get(name)
-        if operation is None or operation.permission not in permissions:
+        if operation is None or name in self._disabled or operation.permission not in permissions:
             self._audit(actor, name, "denied")
             raise PermissionError("Opération non autorisée")
 

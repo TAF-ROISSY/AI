@@ -23,3 +23,13 @@ class McpTest(unittest.TestCase):
         self.assertEqual(send("tools/call", {"name": "delete"})["error"]["code"], -32602)
         self.assertIn('"test"', send("tools/call", {"name": "missions_list"})["result"]["content"][0]["text"])
         missions.list.assert_called_once()
+
+    def test_disabled_tool_is_hidden_and_denied(self):
+        missions = Mock()
+        connection = Session(missions, disabled={"missions_list"})
+        connection.state = "ready"
+        base = {"jsonrpc": "2.0", "id": 1}
+        self.assertEqual(connection.dispatch({**base, "method": "tools/list"})["result"]["tools"], [])
+        call = connection.dispatch({**base, "method": "tools/call", "params": {"name": "missions_list"}})
+        self.assertEqual(call["error"]["code"], -32000)
+        missions.list.assert_not_called()

@@ -5,12 +5,17 @@ import json
 import sys
 from pathlib import Path
 
+from .connectors import Connectors, Operation
 from .missions import Missions
 
 
 class Session:
-    def __init__(self, missions):
-        self.missions = missions
+    def __init__(self, missions, *, disabled=()):
+        def audit(actor, name, event):
+            print(json.dumps({"actor": actor, "operation": name, "event": event}), file=sys.stderr, flush=True)
+        self.registry = Connectors({"missions_list": Operation("missions:read", lambda _: missions.list())},
+                                   audit, disabled=disabled)
+        self.permissions = {"missions:read"}
         self.state = "new"
 
     def dispatch(self, request):
@@ -36,9 +41,13 @@ class Session:
             return self.error(identity, -32000, "Session non initialisée")
         elif method == "tools/list":
             result = {"tools": [{"name": "missions_list", "description": "Liste les missions locales",
-                                 "inputSchema": {"type": "object", "additionalProperties": False}}]}
+                                 "inputSchema": {"type": "object", "additionalProperties": False}}]
+                      if self.registry.available(self.permissions) else []}
         elif params.get("name") == "missions_list" and params.get("arguments", {}) == {}:
-            rows = self.missions.list()
+            try:
+                rows = self.registry.invoke("missions_list", {}, actor="stdio", permissions=self.permissions)
+            except (PermissionError, OSError):
+                return self.error(identity, -32000, "Outil indisponible")
             result = {"content": [{"type": "text", "text": json.dumps(rows, ensure_ascii=False)}]}
         else:
             return self.error(identity, -32602, "Outil ou paramètres non reconnus")
@@ -52,10 +61,11 @@ class Session:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", type=Path, required=True)
+    parser.add_argument("--disable-missions", action="store_true")
     args = parser.parse_args()
     if not args.database.is_file():
         parser.error("Base locale introuvable")
-    session = Session(Missions(args.database))
+    session = Session(Missions(args.database), disabled={"missions_list"} if args.disable_missions else ())
     while line := sys.stdin.buffer.readline(65537):
         if len(line) > 65536:
             break
