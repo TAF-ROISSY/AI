@@ -224,3 +224,9 @@ Les pourcentages de la grille principale sont inchangés.
 - **JAR-013 · 40 % (2/5)** : les destinations sont limitées à HTTPS ou au serveur HTTP de boucle locale. Les appels API refusent les redirections. Le partage des données personnelles requiert un choix explicite et la clé d'English Co-Pilot n'est plus utilisée automatiquement. Le contrôle propriétaire sur l'hôte privé reste à vérifier.
 
 La recette Chrome automatisée est incluse dans `tests/check-browser.cjs` et a réussi sur Mac avec deux tailles simulées. Le module **JAR-001 reste à 80 %**, la recette multi-appareils et audio restant ouverte. Le total reste à 41 critères sur 75 selon la grille, malgré la validation de ce parcours intermédiaire.
+
+## Interruption vocale et transports privés
+
+- **JAR-003 · 60 % (3/5)**. L’interruption par détection de voix est codée en option dans la conversation mains libres. La recette simule le microphone et vérifie le passage de la lecture à l’écoute avec les premiers échantillons. Les essais micro et casque, l’écho réel, Bluetooth et le duplex en production restent à faire.
+- **JAR-009 · 40 % (2/5)**. L’envoi du diagnostic accepte une destination distante HTTPS explicite, sans redirection ni relais proxy implicite. La route en recette reste locale. Il reste le raccordement distant et la recette Windows.
+- **JAR-011 · 60 % (3/5)**. Le navigateur sait s’abonner à un serveur configuré, et le service worker sait afficher le signal générique, même sans page active. Le stockage et la politique de remise sont testés sur un transport simulé. Le transport de livraison chiffré optionnel est codé. Un test hors réseau vérifie son chiffrement et le refus des redirections. L’intégrateur doit configurer les clés VAPID et effectuer un essai avec l’application fermée sur un appareil réel. [Spécification Push API](https://www.w3.org/TR/push-api/Overview.html)

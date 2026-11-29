@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from datetime import datetime, timezone
@@ -21,6 +22,7 @@ from .mission_commands import handle
 from .missions import Missions
 from .owner import Owner
 from .routing import ProviderUnavailable, compare, complete
+from .web_push import configured_push
 
 PREVIEW_OWNER = {"iss": "local-preview", "sub": "preview-owner"}
 APP = Path(__file__).resolve().parents[1]
@@ -68,6 +70,10 @@ class Preview(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             self.send_json(200, {"version": "recette-locale", "connectors": {}})
+            return
+        if self.path == "/api/v1/push/config":
+            if self.authorized():
+                self.send_json(200, {"public_key": self.server.push_public_key})
             return
         if self.path == "/api/v1/devices":
             if self.authorized():
@@ -134,6 +140,21 @@ class Preview(BaseHTTPRequestHandler):
                 self.send_json(200, {"device_id": identity})
             return
         if not self.authorized():
+            return
+        if self.path in {"/api/v1/push/subscribe", "/api/v1/push/unsubscribe"}:
+            if self.server.push is None:
+                self.send_json(503, {"detail": "Transport push non configuré"})
+                return
+            try:
+                data = self.read_object()
+                if self.path.endswith("/subscribe"):
+                    self.server.push.subscribe(PREVIEW_OWNER, data)
+                else:
+                    self.server.push.unsubscribe(PREVIEW_OWNER, data.get("endpoint"))
+            except (ValueError, PermissionError):
+                self.send_json(400, {"detail": "Abonnement push refusé"})
+            else:
+                self.send_json(200, {"ok": True})
             return
         if self.path in {"/api/v1/devices/enroll", "/api/v1/devices/stop", "/api/v1/devices/resume"}:
             operation = self.path.rsplit("/", 1)[1]
@@ -296,7 +317,7 @@ class Preview(BaseHTTPRequestHandler):
             self.send_json(404, {"detail": "Route inconnue"})
 
 
-def make_server(port, key, database, *, routes=()):
+def make_server(port, key, database, *, routes=(), push=None, push_public_key=None):
     if not key:
         raise ValueError("Clé de recette requise")
     memory = Memory(database)
@@ -304,6 +325,8 @@ def make_server(port, key, database, *, routes=()):
     server = ThreadingHTTPServer(("127.0.0.1", port), Preview)
     server.key = key.encode("utf-8")
     server.routes = tuple(routes)
+    server.push = push
+    server.push_public_key = push_public_key if push is not None else None
     server.budget = Budget(database)
     server.conversations = Conversations(database)
     server.memory = memory
@@ -328,10 +351,31 @@ def main():
     key = os.environ.get("JARVIS_PREVIEW_KEY")
     if not key:
         parser.error("Définir JARVIS_PREVIEW_KEY avant le démarrage")
-    with make_server(args.port, key, args.database) as server:
+    try:
+        push, public_key = configured_push(args.database, Owner(PREVIEW_OWNER["iss"], PREVIEW_OWNER["sub"]), os.environ)
+    except ImportError:
+        parser.error("Le transport Web Push nécessite les dépendances optionnelles")
+    except ValueError as error:
+        parser.error(str(error))
+    with make_server(args.port, key, args.database, push=push, push_public_key=public_key) as server:
         print(f"http://127.0.0.1:{server.server_port}/jarvis/", flush=True)
         server.service_actions = lambda: server.missions.tick(int(time.time()))
-        server.serve_forever(poll_interval=2)
+        shutdown = threading.Event()
+
+        def send_pending():
+            while not shutdown.wait(15):
+                now = int(time.time())
+                try:
+                    push.deliver(server.missions.list(inbox=True), now)
+                except (ValueError, OSError):
+                    print("Livraison Web Push indisponible", file=sys.stderr, flush=True)
+
+        if push is not None:
+            threading.Thread(target=send_pending, daemon=True).start()
+        try:
+            server.serve_forever(poll_interval=2)
+        finally:
+            shutdown.set()
 
 
 if __name__ == "__main__":

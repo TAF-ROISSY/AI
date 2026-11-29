@@ -42,3 +42,14 @@ class DevicesTest(unittest.TestCase):
             self.assertTrue(restarted.require(new, 13))
             with self.assertRaises(PermissionError):
                 restarted.require(old, 13)
+
+    def test_agent_transport_allows_only_a_pinned_https_server_or_loopback(self):
+        from jarvis.server.agent_cli import report_url
+
+        self.assertEqual(report_url(8765), "http://127.0.0.1:8765/api/v1/devices/report")
+        self.assertEqual(report_url(8765, "https://private.example.test/preview/"),
+                         "https://private.example.test/preview/api/v1/devices/report")
+        for value in ("http://private.example.test", "https://user@example.test",
+                      "https://example.test?secret", "https://example.test#fragment"):
+            with self.assertRaises(ValueError):
+                report_url(8765, value)

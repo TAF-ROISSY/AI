@@ -231,6 +231,8 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <p id="commandAlertsStatus" role="status"></p>
     <button type="button" class="btn" id="alertNotify">Activer les notifications d’alertes urgentes</button>
     <p id="alertNotifyStatus" role="status"></p>
+    <button type="button" class="btn" id="alertPush">Configurer les alertes quand JARVIS est fermé</button>
+    <p id="alertPushStatus" role="status"></p>
     <ul class="command-history" id="commandAlertItems"></ul>
   </section>
   <p id="commandModel"></p>
@@ -283,6 +285,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       <option value="Celine">Céline — femme</option>
       <option value="phone">Voix du téléphone (hors ligne)</option>
     </select>
+    <label class="f" for="interruptVoice"><input id="interruptVoice" type="checkbox"> Interrompre la réponse en parlant (essai avec casque)</label>
     <label class="f" for="reviewDictation"><input id="reviewDictation" type="checkbox"> Relire les dictées en mode écrit avant envoi</label>
     <label class="f" for="voiceRate">Vitesse de lecture</label>
     <input id="voiceRate" type="range" min=".75" max="1.5" step=".05" value="1">
@@ -858,6 +861,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     if (!e.target.closest("#mic, #reactor")) unlockAudio();
   });
   function stopVoice() {
+    endVoiceMonitor(voiceTurn);
     voiceTurn++;
     voiceRequest?.abort();
     voiceRequest = undefined;
@@ -881,15 +885,15 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     const fr = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("fr"));
     u.voice = fr.find((v) => /Thomas|Premium|Enhanced|Google/i.test(v.name)) || fr[0] || null;
     R.env = null; setCaption(text);
-    u.onstart = () => { if (turn === voiceTurn) { setMode("speak"); startCaptions(); } };
+    u.onstart = () => beginPlayback(turn);
     u.onboundary = (event) => {
       if (turn === voiceTurn && event.name === "word") {
         capIndex = text.slice(0, event.charIndex).trim().split(/\s+/).filter(Boolean).length;
         updateCaption();
       }
     };
-    u.onend = () => { if (turn === voiceTurn) { setMode("idle"); setCaption(""); after?.(); } };
-    u.onerror = () => { if (turn === voiceTurn) { setMode("idle"); setCaption(""); } };
+    u.onend = () => { if (turn === voiceTurn) { endVoiceMonitor(turn); setMode("idle"); setCaption(""); after?.(); } };
+    u.onerror = () => { if (turn === voiceTurn) { endVoiceMonitor(turn); setMode("idle"); setCaption(""); } };
     speechSynthesis.speak(u);
   }
   async function envelopeOf(blob) {
@@ -934,9 +938,9 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       audio.volume = voiceSetting("voiceVolume", 0, 1);
       R.env = envelope;  // amplitude réelle, synchronisée sur la lecture
       setCaption(text);
-      audio.onplay = () => { setMode("speak"); startCaptions(); };
-      audio.onpause = () => { if (R.mode === "speak") setMode("idle"); setCaption(""); };
-      audio.onended = () => { if (R.mode === "speak") setMode("idle"); setCaption(""); after?.(); };
+      audio.onplay = () => beginPlayback(turn);
+      audio.onpause = () => { endVoiceMonitor(turn); if (R.mode === "speak") setMode("idle"); setCaption(""); };
+      audio.onended = () => { endVoiceMonitor(turn); if (R.mode === "speak") setMode("idle"); setCaption(""); after?.(); };
       await audio.play();
     } catch (e) {
       if (turn === voiceTurn) phoneVoice(text, after, turn);
@@ -978,44 +982,101 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     new Int16Array(buf, 44).set(out);
     return new Blob([buf], { type: "audio/wav" });
   }
-  let recCtx = null;
+  let recCtx = null, openingRecording = null;
+  function beginPlayback(turn) {
+    if (turn !== voiceTurn) return;
+    setMode("speak");
+    startCaptions();
+    if (voiceMode() && handsFree && store.get("interruptVoice") === "1") startServerRecording(true, turn);
+  }
+  function endVoiceMonitor(turn) {
+    if (recState?.monitorTurn === turn || openingRecording?.monitorTurn === turn) cancelRecording();
+  }
+  function interruptionDuration(previous, rms, duration, elapsed) {
+    return elapsed >= 250 && rms >= .055 ? previous + duration : 0;
+  }
+  function showListening() {
+    listening = true;
+    mic.classList.add("on");
+    setMode("listen");
+    input.placeholder = "Je vous écoute… (touchez pour terminer)";
+  }
   function cancelRecording() {
+    openingRecording = null;
     const r = recState; if (!r) return; r.stopped = true; recState = null;
     try { r.proc.disconnect(); r.src.disconnect(); } catch {}
     r.stream.getTracks().forEach((t) => t.stop()); recCtx?.suspend().catch(() => {});
-    listening = false; mic.classList.remove("on"); setMode("idle");
+    if (r.monitorTurn === null) { listening = false; mic.classList.remove("on"); setMode("idle"); }
   }
-  async function startServerRecording(auto = false) {
+  async function startServerRecording(auto = false, monitorTurn = null) {
+    if (recState || openingRecording) return;
+    const opening = {monitorTurn};
+    openingRecording = opening;
     if (!auto) unlockAudio();  // geste utilisateur : débloque aussi la lecture de la réponse vocale
-    if (voiceMode()) handsFree = true;
+    if (monitorTurn === null && voiceMode()) handsFree = true;
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true,
         noiseSuppression: true, autoGainControl: true } });
     } catch (e) {
-      micError(e.name === "NotAllowedError" ? "Micro refusé. Réglages iPhone › Safari › Micro : autorise taf-roissy.github.io (ou réponds « Autoriser » à la question)." : "Micro indisponible : " + e.message);
+      if (openingRecording !== opening) return;
+      openingRecording = null;
+      if (monitorTurn === null) micError(e.name === "NotAllowedError" ? "Accès au microphone refusé." : "Micro indisponible : " + e.message);
       return;
     }
-    // Un seul contexte audio, créé au premier geste puis réutilisé : permet de relancer l'écoute
-    // automatiquement après chaque réponse (iOS refuse d'en démarrer un nouveau sans geste).
-    if (!recCtx || recCtx.state === "closed") recCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const ctx = recCtx;
-    await ctx.resume().catch(() => {});
-    const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1);
-    const chunks = [], t0 = performance.now();
-    let spoke = false, lastVoice = t0;
-    recState = { stream, ctx, src, proc, chunks, stopped: false, auto };
-    proc.onaudioprocess = (e) => {
-      const d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d));
-      let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] * d[i];
-      const rms = Math.sqrt(sum / (d.length / 4)), now = performance.now();
-      pulse(Math.min(1, rms * 9));
-      if (rms > .025) { spoke = true; lastVoice = now; }
-      if ((spoke && now - lastVoice > 1400) || (!spoke && now - t0 > 8000) || now - t0 > 45000) stopServerRecording();
+    let ctx, src, proc;
+    const stillCurrent = () => openingRecording === opening &&
+      (monitorTurn === null || (voiceTurn === monitorTurn && R.mode === "speak"));
+    const release = () => {
+      try { proc?.disconnect(); src?.disconnect(); } catch {}
+      stream.getTracks().forEach((track) => track.stop());
+      if (openingRecording === opening) openingRecording = null;
     };
-    src.connect(proc); proc.connect(ctx.destination);
-    listening = true; mic.classList.add("on"); setMode("listen"); input.placeholder = "Je vous écoute… (touchez pour terminer)";
-    recState.spoke = () => spoke;
+    try {
+      if (!stillCurrent()) { release(); return; }
+      if (!recCtx || recCtx.state === "closed") recCtx = new (window.AudioContext || window.webkitAudioContext)();
+      ctx = recCtx;
+      await ctx.resume();
+      if (!stillCurrent()) { release(); return; }
+      const size = 4096;
+      src = ctx.createMediaStreamSource(stream);
+      proc = ctx.createScriptProcessor(size, 1, 1);
+      const chunks = [], t0 = performance.now();
+      let spoke = false, lastVoice = t0, started = t0, sustained = 0;
+      const recording = {stream, ctx, src, proc, chunks, stopped: false, auto, monitorTurn, spoke: () => spoke};
+      proc.onaudioprocess = (event) => {
+        if (recState !== recording) return;
+        const data = event.inputBuffer.getChannelData(0);
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4) sum += data[i] * data[i];
+        const rms = Math.sqrt(sum / Math.ceil(data.length / 4)), now = performance.now();
+        if (recording.monitorTurn !== null) {
+          if (voiceTurn !== recording.monitorTurn || R.mode !== "speak") { cancelRecording(); return; }
+          chunks.push(new Float32Array(data));
+          if (chunks.length > Math.ceil(ctx.sampleRate * .35 / size)) chunks.shift();
+          sustained = interruptionDuration(sustained, rms, data.length * 1000 / ctx.sampleRate, now - t0);
+          if (sustained < 150) return;
+          recording.monitorTurn = null;
+          started = lastVoice = now;
+          spoke = true;
+          stopVoice();
+          showListening();
+          return;
+        }
+        chunks.push(new Float32Array(data));
+        pulse(Math.min(1, rms * 9));
+        if (rms > .025) { spoke = true; lastVoice = now; }
+        if ((spoke && now - lastVoice > 1400) || (!spoke && now - started > 8000) || now - started > 45000) stopServerRecording();
+      };
+      src.connect(proc);
+      proc.connect(ctx.destination);
+      recState = recording;
+      openingRecording = null;
+      if (monitorTurn === null) showListening();
+    } catch (e) {
+      release();
+      if (monitorTurn === null) micError("Micro indisponible : " + e.message);
+    }
   }
   async function stopServerRecording() {
     const r = recState; if (!r || r.stopped) return; r.stopped = true; recState = null;
@@ -1059,6 +1120,9 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
 
   function toggleMic() {
     if (busy) return;
+    if (recState?.monitorTurn != null || openingRecording?.monitorTurn != null) {
+      stopVoice(); startServerRecording(); return;
+    }
     if (recState) { stopServerRecording(); return; }
     if (useServerSTT()) { stopVoice(); startServerRecording(); return; }
     if (listening) { rec.stop(); return; }
@@ -1116,14 +1180,14 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     app.classList.toggle("voice", voiceMode());
     app.classList.toggle("driving", mode === "drive");
     input.placeholder = voiceMode() ? "Mode vocal : touchez le réacteur et parlez" : "Votre demande, monsieur ?";
-    if (mode === "text") { handsFree = false; stopVoice(); if (recState) cancelRecording(); }
+    if (mode === "text") { handsFree = false; stopVoice(); cancelRecording(); }
   }
   for (const [mode, id] of Object.entries(modes)) {
     $(id).onclick = () => { setConvMode(mode); if (voiceMode()) unlockAudio(); };
   }
   setConvMode(convMode);
   tracked().forEach((id) => trackReport(id));  // rapports lancés avant la fermeture de l'appli
-  $("newChat").onclick = () => { stopVoice(); handsFree = false; if (recState) cancelRecording();
+  $("newChat").onclick = () => { stopVoice(); handsFree = false; cancelRecording();
     const sid = store.get("session"); store.del("session");
     feed.innerHTML = ""; app.classList.remove("chat"); app.classList.add("idle"); $("modelInfo").textContent = ""; setMode("idle");
     if (sid) api(`/api/v1/sessions/${encodeURIComponent(sid)}`, { method: "DELETE" }).catch(() => {});
@@ -1144,6 +1208,10 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     finally { $("tafLogin").disabled = false; }
   };
   $("tafLogout").onclick = () => { store.del("taf"); showTaf(); $("status").textContent = "Déconnecté de TAF OPS."; refreshSys(); };
+  $("interruptVoice").onchange = (event) => {
+    store.set("interruptVoice", event.target.checked ? "1" : "0");
+    if (!event.target.checked) endVoiceMonitor(voiceTurn);
+  };
   $("reviewDictation").onchange = (event) => store.set("reviewDictation", event.target.checked ? "1" : "0");
   for (const id of ["voiceRate", "voiceVolume"]) {
     $(id).addEventListener("input", (event) => store.set(id, event.target.value));
@@ -1156,6 +1224,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     return `Foulée : ${F ? (F.activities || []).length + " activités" : "non trouvée sur cet iPhone"} · Co-Pilot : ${C ? (C.history || []).length + " sessions" : "non trouvé"}. Envoyé seulement quand ta question concerne le sport, l’anglais ou un bilan.`;
   }
   function openSettings() {
+    $("interruptVoice").checked = store.get("interruptVoice") === "1";
     $("reviewDictation").checked = store.get("reviewDictation") === "1";
     $("voiceRate").value = voiceSetting("voiceRate", .75, 1.5);
     $("voiceVolume").value = voiceSetting("voiceVolume", 0, 1);
@@ -1314,6 +1383,50 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     }
   };
   setInterval(checkBrowserAlerts, 30000);
+
+  $("alertPush").onclick = async () => {
+    const button = $("alertPush"), status = $("alertPushStatus");
+    if (!window.Notification || !navigator.serviceWorker || !cfg().url || !cfg().key) {
+      status.textContent = "Application et accès serveur requis.";
+      return;
+    }
+    button.disabled = true;
+    try {
+      if (Notification.permission === "default" && await Notification.requestPermission() !== "granted") {
+        throw new Error("Autorisation non accordée.");
+      }
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (!registration?.pushManager) throw new Error("Push indisponible dans ce navigateur.");
+      const previous = await registration.pushManager.getSubscription();
+      if (previous) {
+        await api("/api/v1/push/unsubscribe", {method: "POST", body: {endpoint: previous.endpoint}, withConnectors: false});
+        await previous.unsubscribe();
+        button.textContent = "Configurer les alertes quand JARVIS est fermé";
+        status.textContent = "Abonnement désactivé.";
+        return;
+      }
+      const {public_key: publicKey} = await api("/api/v1/push/config", {withConnectors: false});
+      if (typeof publicKey !== "string" || !/^[A-Za-z0-9_-]{87}$/.test(publicKey)) {
+        throw new Error("Transport Web Push à configurer sur le serveur.");
+      }
+      const key = Uint8Array.from(atob(publicKey.replace(/-/g, "+").replace(/_/g, "/") + "="),
+                                  (character) => character.charCodeAt(0));
+      const subscription = await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key});
+      try {
+        await api("/api/v1/push/subscribe", {method: "POST", body: subscription.toJSON(), withConnectors: false});
+      } catch (error) {
+        await subscription.unsubscribe().catch(() => {});
+        throw error;
+      }
+      if (store.get("browserAlerts") === "1") { store.del("browserAlerts"); refreshAlertControl(); }
+      button.textContent = "Désactiver l’abonnement Web Push";
+      status.textContent = "Abonnement enregistré.";
+    } catch (error) {
+      status.textContent = error.message || "Abonnement Web Push indisponible.";
+    } finally {
+      button.disabled = false;
+    }
+  };
 
   $("commandAlerts").onclick = async () => {
     const trigger = $("commandAlerts"), status = $("commandAlertsStatus");

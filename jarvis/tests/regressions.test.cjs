@@ -16,7 +16,7 @@ function worker(fetch) {
       addEventListener: (name, handler) => handlers.set(name, handler),
     },
     caches: {
-      keys: async () => ["jarvis-v22", "jarvis-v23", "another-app"],
+      keys: async () => ["jarvis-v23", "jarvis-v24", "another-app"],
       delete: async (name) => deleted.push(name),
       open: async () => ({ match: async () => fallback }),
     },
@@ -29,7 +29,7 @@ test("le cache hors ligne se limite à l'interface publique de JARVIS", async ()
   let activation;
   handlers.get("activate")({ waitUntil: (task) => { activation = task; } });
   await activation;
-  assert.deepEqual(deleted, ["jarvis-v22"]);
+  assert.deepEqual(deleted, ["jarvis-v23"]);
 
   function dispatch(path, headers = []) {
     let response;
@@ -62,7 +62,7 @@ test("une réponse de synthèse arrivée après interruption ne déclenche aucun
     R: {}, meter: null, voiceTurn: 0, voiceRequest: undefined,
     window: {}, store: { get: () => "" },
     cfg: () => ({ url: "https://example.test", key: "test" }),
-    setCaption() {}, setMode() {},
+    setCaption() {}, setMode() {}, endVoiceMonitor() {},
     fetchRetry: (_, init) => {
       signal = init.signal;
       return new Promise((resolve) => { finishFetch = resolve; });
@@ -226,4 +226,70 @@ test("la configuration refuse les destinations non chiffrées hors boucle locale
                        "https://example.test#fragment", "https://example.test?query=1", "javascript:void(0)"]) {
     assert.equal(scope.serverBase(input), "");
   }
+});
+
+test("l’interruption vocale attend une voix soutenue après le démarrage de la lecture", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf("  function interruptionDuration(");
+  const scope = vm.createContext({});
+  vm.runInContext(source.slice(start, source.indexOf("  function showListening(", start)), scope);
+  let held = scope.interruptionDuration(0, .12, 85, 180);
+  assert.equal(held, 0);
+  held = scope.interruptionDuration(held, .07, 85, 330);
+  assert.equal(held, 85);
+  assert.equal(scope.interruptionDuration(held, .01, 85, 415), 0);
+  assert.equal(scope.interruptionDuration(held, .08, 85, 415), 170);
+});
+
+test("le mode interruption conserve le début de la parole et coupe la synthèse", async () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf("  let recCtx = null");
+  const end = source.indexOf("  async function stopServerRecording()", start);
+  const proc = {connect() {}, disconnect() {}};
+  const stream = {getTracks: () => [{stop() {}}]};
+  let time = 0, stopped = 0;
+  const scope = vm.createContext({
+    recState: null, voiceTurn: 2, handsFree: true, R: {mode: "speak"},
+    store: {get: () => "1"}, voiceMode: () => true, startCaptions() {},
+    navigator: {mediaDevices: {getUserMedia: async () => stream}},
+    window: {AudioContext: class {
+      sampleRate = 48000;
+      destination = {};
+      async resume() {}
+      createMediaStreamSource() { return {connect() {}, disconnect() {}}; }
+      createScriptProcessor() { return proc; }
+    }},
+    performance: {now: () => time}, input: {}, mic: {classList: {add() {}}},
+    setMode: (mode) => { scope.R.mode = mode; }, stopVoice: () => { stopped++; },
+  });
+  vm.runInContext(source.slice(start, end), scope);
+  await scope.startServerRecording(true, 2);
+  const frame = {inputBuffer: {getChannelData: () => new Float32Array(4096).fill(.09)}};
+  time = 260;
+  proc.onaudioprocess(frame);
+  assert.equal(stopped, 0);
+  time = 347;
+  proc.onaudioprocess(frame);
+  assert.equal(stopped, 1);
+  assert.equal(scope.R.mode, "listen");
+  assert.equal(scope.recState.chunks.length, 2);
+  assert.equal(scope.recState.monitorTurn, null);
+});
+
+
+test("le service worker traite seulement le signal Web Push générique", async () => {
+  const handlers = new Map(), calls = [];
+  vm.runInNewContext(readFileSync("jarvis/sw.js", "utf8"), {
+    URL, self: {
+      registration: {scope: "https://example.test/jarvis/", showNotification: (...args) => calls.push(args)},
+      addEventListener: (name, handler) => handlers.set(name, handler),
+    }
+  });
+  const event = (value) => ({data: {text: () => value}, waitUntil() {}});
+  handlers.get("push")(event("contenu inattendu"));
+  assert.equal(calls.length, 0);
+  handlers.get("push")(event("jarvis-urgent"));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][1].tag, "jarvis-urgent");
+  assert.equal(calls[0][1].silent, true);
 });

@@ -5,11 +5,26 @@ import json
 import os
 import sys
 from pathlib import Path
-from urllib.request import Request, build_opener
+from urllib.parse import urlsplit
+from urllib.request import ProxyHandler, Request, build_opener
 
 from .connectors import Connectors
 from .local_agent import LocalAgent
 from .taf_ops import RejectRedirects
+
+
+def report_url(port, server=None):
+    if not 1 <= port <= 65535:
+        raise ValueError("Port local invalide")
+    if server is None:
+        base = f"http://127.0.0.1:{port}"
+    else:
+        parsed = urlsplit(server)
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
+                or parsed.password is not None or parsed.query or parsed.fragment):
+            raise ValueError("Adresse HTTPS de l’hôte privé requise")
+        base = server.rstrip("/")
+    return base + "/api/v1/devices/report"
 
 
 def run(argv, output=sys.stdout, journal=sys.stderr):
@@ -19,22 +34,28 @@ def run(argv, output=sys.stdout, journal=sys.stderr):
     files = commands.add_parser("list")
     files.add_argument("folder", type=Path)
     report = commands.add_parser("report")
-    report.add_argument("--port", type=int, default=8765)
+    address = report.add_mutually_exclusive_group()
+    address.add_argument("--port", type=int, default=8765)
+    address.add_argument("--server")
     args = parser.parse_args(argv)
 
     if args.command == "report":
         token = os.environ.get("JARVIS_DEVICE_TOKEN")
-        if not token or not token.isascii() or not token.isprintable() or not 1 <= args.port <= 65535:
-            parser.error("Jeton de l'appareil et port local valides requis")
+        if not token or not token.isascii() or not token.isprintable():
+            parser.error("Jeton de l’appareil valide requis")
+        try:
+            endpoint = report_url(args.port, args.server)
+        except ValueError as error:
+            parser.error(str(error))
         status = LocalAgent.system_info({})
-        request = Request(f"http://127.0.0.1:{args.port}/api/v1/devices/report",
+        request = Request(endpoint,
                           data=json.dumps(status).encode(),
                           headers={"Content-Type": "application/json", "X-Jarvis-Device": token})
         try:
-            with build_opener(RejectRedirects()).open(request, timeout=5) as response:
+            with build_opener(ProxyHandler({}), RejectRedirects()).open(request, timeout=5) as response:
                 result = json.loads(response.read(4096))
         except (OSError, ValueError):
-            parser.error("Diagnostic refusé ou serveur local indisponible")
+            parser.error("Diagnostic refusé ou serveur indisponible")
         json.dump(result, output)
         output.write("\n")
         return

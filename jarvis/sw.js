@@ -1,4 +1,4 @@
-const CACHE = "jarvis-v23";
+const CACHE = "jarvis-v24";
 const SHELL = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "icon-180.png"];
 const shellUrls = new Set(SHELL.map((path) => new URL(path, self.registration.scope).href));
 
@@ -39,4 +39,12 @@ self.addEventListener("notificationclick", (event) => {
     if (existing) return existing.focus();
     return self.clients.openWindow(target);
   })());
+});
+
+self.addEventListener("push", (event) => {
+  if (!event.data || event.data.text() !== "jarvis-urgent") return;
+  event.waitUntil(self.registration.showNotification("JARVIS", {
+    body: "Une alerte urgente est disponible. Ouvre le centre de commande.",
+    tag: "jarvis-urgent", silent: true,
+  }));
 });
