@@ -83,3 +83,12 @@ class OperationsTest(unittest.TestCase):
             self.assertEqual(json.loads(out.getvalue()), ["note.txt"])
             self.assertEqual([json.loads(line)["event"] for line in audit.getvalue().splitlines()],
                              ["authorized", "completed"])
+
+    def test_maintenance_requires_an_exact_configured_file(self):
+        from jarvis.server.maintenance import review_files
+
+        allowed = {"jarvis/index.html"}
+        self.assertTrue(review_files(["jarvis/index.html"], allowed_files=allowed)["ready_for_review"])
+        denied = review_files(["jarvis/./index.html", "jarvis/server/budget.py"], allowed_files=allowed)
+        self.assertEqual(denied["denied"], ["jarvis/./index.html", "jarvis/server/budget.py"])
+        self.assertFalse(denied["ready_for_review"])

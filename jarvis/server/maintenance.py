@@ -23,3 +23,16 @@ def review(candidate, baseline, *, affected_areas, allowed_areas):
     if candidate.cost_cents > baseline.cost_cents:
         reasons.append("coût en hausse")
     return {"ready_for_review": not reasons, "reasons": reasons}
+
+
+def review_files(changed_paths, *, allowed_files):
+    """Contrôle des chemins exacts avant la recette d'une proposition."""
+    from pathlib import PurePosixPath
+
+    denied = []
+    for raw in sorted(set(changed_paths)):
+        path = PurePosixPath(raw)
+        if (path.is_absolute() or ".." in path.parts or "\\" in raw
+                or str(path) != raw or raw not in allowed_files):
+            denied.append(raw)
+    return {"ready_for_review": bool(changed_paths) and not denied, "denied": denied}

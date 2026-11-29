@@ -111,3 +111,13 @@ Avancement du lot : **40 % (2/5)**. Un test HTTP couvre le catalogue et la lectu
 - Restant : déduplication des événements externes et essai de synchronisation sur plusieurs appareils.
 
 Avancement du lot : **60 % (3/5)**. Le test HTTP couvre le passage de non lu à lu.
+
+## JAR-012 · Auto-amélioration
+
+- Réalisé : évaluation des tests, de la latence, du coût et du périmètre.
+- Réalisé : filtre de fichiers exacts pour les propositions de maintenance.
+- Restant : collecte et comparaison automatiques des mesures.
+- Restant : environnement exécutant et vérifiant les propositions automatiquement.
+- Restant : activation et retour arrière en recette, sous validation.
+
+Avancement du lot : **40 % (2/5)**. Les filtres et décisions sont testés localement.
