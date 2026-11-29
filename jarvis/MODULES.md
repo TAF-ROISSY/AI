@@ -71,3 +71,13 @@ Avancement du lot : **60 % (3/5)**. La reprise des missions locales est testée 
 - Restant : vérification du périmètre complet et des réponses réelles avec les habilitations du propriétaire.
 
 Avancement du lot : **60 % (3/5)**. Les routes sont testées avec un transport simulé.
+
+## JAR-008 · Secrétaire exécutif
+
+- Réalisé : agrégation bornée des rendez-vous, tâches ouvertes et courriels urgents non lus pour le briefing.
+- Restant : adaptateur Microsoft Graph en lecture et autorisations Outlook, agenda et To Do.
+- Restant : adaptateur iCloud et validation CalDAV/IMAP.
+- Restant : brouillons, suivi des réponses et rappels de calendrier.
+- Restant : raccordement du briefing à l'interface, essai des comptes et restitution vocale.
+
+Avancement du lot : **20 % (1/5)**. L'agrégateur est testé sur un jeu fictif.
