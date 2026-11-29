@@ -31,3 +31,13 @@ Avancement du lot : **40 % (2/5)**. Le manifeste et le cache sont testés, la di
 - Restant : recette avec un vrai micro, la voix serveur et le Bluetooth sur les appareils cibles.
 
 Avancement du lot : **60 % (3/5)**. Tests locaux sur l'interruption au toucher, la conduite et les bornes des réglages.
+
+## JAR-004 · Multi-IA
+
+- Réalisé : routage et basculement sur indisponibilité avec contrôle de l'univers.
+- Réalisé : adaptateurs texte GPT, Claude et Gemini avec chargement des clés côté serveur, plafonds de sortie et tarification injectée.
+- Réalisé : réservation et rapprochement du coût dans le registre.
+- Restant : intégration du choix de modèle dans le dialogue et collaboration multi-IA.
+- Restant : vérification des modèles, tarifs et réponses avec des comptes réels.
+
+Avancement du lot : **60 % (3/5)**. Les formats sont testés avec réponses simulées. Références [OpenAI](https://developers.openai.com/api/docs/guides/migrate-to-responses), [Claude](https://platform.claude.com/docs/en/api/beta/messages/create) et [Gemini](https://ai.google.dev/api/generate-content).
