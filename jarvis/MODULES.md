@@ -217,3 +217,10 @@ Les pourcentages de la grille principale sont inchangés.
 ## Recette de diagnostic d’appareil
 
 **JAR-009 · 40 % (2/5).** Enrôlement propriétaire, diagnostic de l’agent et arrêt d’urgence sont raccordés en HTTP local. Le test lance un vrai processus agent, puis vérifie le refus de son jeton après l’arrêt. L’état est consultable dans le centre de commande. Le transport distant sécurisé, les capacités d’automatisation autorisées et la recette Windows restent ouverts. La grille globale reste à 41 critères sur 75.
+
+## Alertes navigateur et sécurité des réglages
+
+- **JAR-011 · 60 % (3/5)** : notifications système facultatives pour les alertes urgentes quand l'application est ouverte. Le message système est générique, silencieux et dédupliqué par serveur dans le navigateur. Les heures de nuit et la conduite suspendent l'envoi. Les tests automatisés couvrent la politique de sélection. Le push avec l'application fermée et la recette réelle sur appareils restent à faire.
+- **JAR-013 · 40 % (2/5)** : les destinations sont limitées à HTTPS ou au serveur HTTP de boucle locale. Les appels API refusent les redirections. Le partage des données personnelles requiert un choix explicite et la clé d'English Co-Pilot n'est plus utilisée automatiquement. Le contrôle propriétaire sur l'hôte privé reste à vérifier.
+
+La recette Chrome automatisée est incluse dans `tests/check-browser.cjs` et a réussi sur Mac avec deux tailles simulées. Le module **JAR-001 reste à 80 %**, la recette multi-appareils et audio restant ouverte. Le total reste à 41 critères sur 75 selon la grille, malgré la validation de ce parcours intermédiaire.

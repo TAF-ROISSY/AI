@@ -28,3 +28,5 @@ Recettes locales supplémentaires : 62 tests réussis (10 JavaScript et 52 Pytho
 Lot fil d’alertes et retour arrière : 64 tests locaux réussis. Exercice indépendant avec l’archive réelle de `7806cd8`, vérification de la note sauvegardée et 62 tests réussis dans la copie restaurée. Aucun service AWS ni fournisseur réel appelé.
 
 Recette de diagnostic : 66 tests locaux réussis. Un processus agent transmet le diagnostic par HTTP local, le propriétaire peut le consulter et un nouvel envoi du même appareil est refusé après arrêt. Aucun appareil distant ni service AWS utilisé.
+
+Notifications navigateur et réglages : 69 tests automatisés réussis. Essai supplémentaire dans un vrai processus Chrome avec un profil temporaire, un serveur de recette local et des tailles de fenêtre portrait/paysage simulées. Vérifications : fil d'alertes, notification urgente silencieuse sans texte du rappel, et accusé de lecture. Android, iOS, Web Push en arrière-plan et périphériques audio réels restent hors de cet essai.

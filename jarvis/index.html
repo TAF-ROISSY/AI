@@ -229,6 +229,8 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   <section id="commandAlertPanel" class="command-detail" hidden aria-labelledby="commandAlertTitle">
     <h3 id="commandAlertTitle">Alertes non lues</h3>
     <p id="commandAlertsStatus" role="status"></p>
+    <button type="button" class="btn" id="alertNotify">Activer les notifications d’alertes urgentes</button>
+    <p id="alertNotifyStatus" role="status"></p>
     <ul class="command-history" id="commandAlertItems"></ul>
   </section>
   <p id="commandModel"></p>
@@ -256,9 +258,9 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   </div>
   <div class="sec">
     <h3>CLAUDE</h3>
-    <label class="f" for="ckey">Clé API (vide = clé d’English Co-Pilot)</label>
+    <label class="f" for="ckey">Clé Claude dédiée (laisser vide si configurée sur le serveur)</label>
     <input id="ckey" type="password" autocomplete="off" placeholder="sk-ant-…">
-    <div class="hint">Stockée sur cet iPhone, envoyée au serveur à chaque question, jamais enregistrée chez lui.</div>
+    <div class="hint">Privilégie la configuration du serveur. Une clé saisie ici est conservée sur cet appareil.</div>
   </div>
   <div class="sec">
     <h3>TAF OPS <span id="tafState" style="color:var(--muted)"></span></h3>
@@ -519,10 +521,6 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   $("hello").textContent = (hr < 5 || hr >= 18 ? "Bonsoir" : "Bonjour") + " Christophe";
 
   // ================= clés et sessions =================
-  function copilotKey() {
-    try { return (JSON.parse(localStorage.getItem("english_copilot_v1") || "{}").settings || {}).apiKey?.trim() || ""; }
-    catch { return ""; }
-  }
   let tafCfg = null;
   const tafSession = () => { try { return JSON.parse(store.get("taf") || "null"); } catch { return null; } };
   async function cognito(target, body) {
@@ -604,20 +602,29 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   }
   const PERSO = /(course|courir|couru|run|trail|footing|km|kilom|sport|forme|entra[iî]n|s[ée]ance|renfo|kettlebell|poids|maigr|cardio|\bfc\b|fr[ée]quence|strava|montre|watch|foul[ée]e|marath|semi|anglais|english|co-?pilot|vocab|niveau|bilan|motivation|sant[ée]|objectif|progr[eè]s|perso|week-?end|journ[ée]e|semaine|attend)/i;
   function personalContext(text) {
-    if (store.get("share") === "0" || !PERSO.test(text)) return {};
+    if (store.get("share") !== "1" || !PERSO.test(text)) return {};
     const ctx = {}, f = fouleeSummary(), c = copilotSummary();
     if (f) ctx["Foulée (course, renfo, mesures)"] = f;
     if (c) ctx["English Co-Pilot (anglais)"] = c;
     return ctx;
   }
 
-  const claudeKey = () => (store.get("ckey") || copilotKey()).replace(/\s+/g, "");
-  const cfg = () => ({ url: store.get("url").replace(/\/+$/, ""), key: store.get("key"), ckey: claudeKey() });
+  function serverBase(raw) {
+    try {
+      const url = new URL(raw.trim());
+      const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+      if (url.username || url.password || url.search || url.hash
+          || (url.protocol !== "https:" && !(url.protocol === "http:" && loopback))) return "";
+      return url.origin + url.pathname.replace(/\/+$/, "");
+    } catch { return ""; }
+  }
+  const claudeKey = () => store.get("ckey").replace(/\s+/g, "");
+  const cfg = () => ({ url: serverBase(store.get("url")), key: store.get("key"), ckey: claudeKey() });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   async function fetchRetry(url, init, tries = 3) {
     for (let i = 0; ; i++) {
       try {
-        const res = await fetch(url, init);
+        const res = await fetch(url, { ...init, redirect: "error" });
         if ((res.status === 429 || res.status === 502) && i < tries - 1) { await wait(1500 * (i + 1)); continue; }
         return res;
       } catch (e) {
@@ -629,14 +636,14 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   async function api(path, opts = {}) {
     const { url, key, ckey } = cfg();
     if (!url || !key) { openSettings(); throw new Error("Configure d’abord le serveur et la clé."); }
-    const taf = await tafToken();
+    const taf = opts.withConnectors === false ? null : await tafToken();
     const method = opts.method || "GET";
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), opts.timeout || 120000);
     try {
       const res = await fetchRetry(url + path, {
         method, signal: ctrl.signal,
-        headers: { "X-Jarvis-Key": key, ...(ckey ? { "X-Anthropic-Key": ckey } : {}),
+        headers: { "X-Jarvis-Key": key, ...(ckey && opts.withConnectors !== false ? { "X-Anthropic-Key": ckey } : {}),
           ...(taf ? { "X-TAF-OPS-Token": taf } : {}),
           ...(opts.body ? { "Content-Type": "application/json" } : {}) },
         body: opts.body ? JSON.stringify(opts.body) : undefined,
@@ -914,6 +921,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     setMode("think");
     try {
       const { url, key } = cfg();
+      if (!url || !key) throw new Error("Accès serveur non configuré.");
       const res = await fetchRetry(url + "/api/v1/tts", { method: "POST", signal: request.signal,
         headers: { "X-Jarvis-Key": key, "Content-Type": "application/json" },
         body: JSON.stringify({ text: text.slice(0, 2900), voice }) }, 2);
@@ -1024,6 +1032,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     setMode("think"); input.placeholder = "Transcription…";
     try {
       const { url, key } = cfg();
+      if (!url || !key) throw new Error("Accès serveur non configuré.");
       const res = await fetchRetry(url + "/api/v1/stt", { method: "POST",
         headers: { "X-Jarvis-Key": key, "Content-Type": "audio/wav" }, body: toWav(r.chunks, rate) }, 2);
       const d = await res.json().catch(() => ({}));
@@ -1150,7 +1159,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     $("reviewDictation").checked = store.get("reviewDictation") === "1";
     $("voiceRate").value = voiceSetting("voiceRate", .75, 1.5);
     $("voiceVolume").value = voiceSetting("voiceVolume", 0, 1);
-    $("voiceSel").value = store.get("voice") || "Remi"; $("share").checked = store.get("share") !== "0"; $("persoInfo").textContent = persoInfo();
+    $("voiceSel").value = store.get("voice") || "Remi"; $("share").checked = store.get("share") === "1"; $("persoInfo").textContent = persoInfo();
     $("srv").value = store.get("url"); $("key").value = store.get("key"); $("ckey").value = store.get("ckey");
     $("status").textContent = ""; try { showTaf(); } catch {} dlg.showModal(); }
   $("openSettings").onclick = openSettings;
@@ -1238,6 +1247,74 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       button.disabled = false;
     }
   };
+  function browserAlertIds(items, seen, hour, mode) {
+    if (hour >= 23 || hour < 7 || mode === "drive" || !Array.isArray(items)) return [];
+    return [...new Set(items.slice(0, 25).filter((item) => item && item.priority === 1
+      && typeof item.id === "string" && /^[a-z0-9-]{1,80}$/.test(item.id) && !seen.has(item.id))
+      .map((item) => item.id))];
+  }
+
+  let checkingAlerts = false;
+  async function checkBrowserAlerts() {
+    const { url, key } = cfg();
+    if (checkingAlerts || !url || !key || !navigator.onLine
+        || store.get("browserAlerts") !== "1" || window.Notification?.permission !== "granted") return;
+    const hour = Number(new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/Paris", hour: "numeric",
+      hourCycle: "h23"}).format(new Date()));
+    if (hour >= 23 || hour < 7 || convMode === "drive") return;
+    checkingAlerts = true;
+    try {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (!registration?.active) return;
+      const {items} = await api("/api/v1/alerts", {withConnectors: false, timeout: 10000});
+      if (store.get("browserAlerts") !== "1" || cfg().url !== url || cfg().key !== key || convMode === "drive") return;
+      const seenKey = "alertNotices." + url;
+      let previous;
+      try { previous = JSON.parse(store.get(seenKey, "[]")); } catch { previous = []; }
+      const seen = new Set(Array.isArray(previous) ? previous : []);
+      const ids = browserAlertIds(items, seen, hour, convMode);
+      if (!ids.length) return;
+      await registration.showNotification("JARVIS", {
+        body: "Une alerte urgente est disponible. Ouvre le centre de commande.",
+        tag: "jarvis-urgent", silent: true,
+      });
+      store.set(seenKey, JSON.stringify([...seen, ...ids].slice(-200)));
+    } catch {
+      // Une interruption réseau laisse la vérification suivante réessayer.
+    } finally {
+      checkingAlerts = false;
+    }
+  }
+
+  const alertNotify = $("alertNotify");
+  function refreshAlertControl() {
+    alertNotify.textContent = store.get("browserAlerts") === "1"
+      ? "Désactiver les notifications d’alertes urgentes" : "Activer les notifications d’alertes urgentes";
+  }
+  refreshAlertControl();
+  alertNotify.onclick = async () => {
+    const status = $("alertNotifyStatus");
+    if (store.get("browserAlerts") === "1") {
+      store.del("browserAlerts"); refreshAlertControl();
+      status.textContent = "Notifications désactivées.";
+      return;
+    }
+    if (!window.Notification || !navigator.serviceWorker) {
+      status.textContent = "Notifications indisponibles dans ce navigateur.";
+      return;
+    }
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") { status.textContent = "Autorisation non accordée."; return; }
+      store.set("browserAlerts", "1"); refreshAlertControl();
+      status.textContent = "Alertes urgentes surveillées tant que JARVIS est ouvert.";
+      checkBrowserAlerts();
+    } catch {
+      status.textContent = "Impossible d’activer les notifications.";
+    }
+  };
+  setInterval(checkBrowserAlerts, 30000);
+
   $("commandAlerts").onclick = async () => {
     const trigger = $("commandAlerts"), status = $("commandAlertsStatus");
     const list = $("commandAlertItems");
@@ -1373,8 +1450,9 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     };
   });
   $("closeSettings").onclick = () => dlg.close();
-  async function testServer(url, key, ckeyOverride) {
-    const base = url.trim().replace(/\/+$/, "");
+  async function testServer(url, key, ckeyOverride, { checkClaude = false } = {}) {
+    const base = serverBase(url);
+    if (!base) throw new Error("Adresse HTTPS requise, sauf pour la recette locale");
     const res = await fetchRetry(base + "/health", {});
     if (!res.ok) throw new Error("HTTP " + res.status);
     const health = await res.json();
@@ -1382,6 +1460,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     const auth = await fetchRetry(base + "/api/v1/actions", { headers: { "X-Jarvis-Key": key.trim() } });
     if (auth.status === 401) throw new Error("clé Jarvis refusée");
     if (!auth.ok) throw new Error("HTTP " + auth.status);
+    if (!checkClaude) return health;
     const ckey = ((ckeyOverride || "").trim() || claudeKey()).replace(/\s+/g, "");
     try {
       const chk = await fetchRetry(base + "/api/v1/claude/check", { method: "POST",
@@ -1397,8 +1476,8 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     const c = h.connectors || {}, cc = h.claude_check || {};
     const items = [["CLAUDE", !!cc.ok], ["TAF OPS", !!c.taf_ops && !!tafSession()], ["OUTLOOK", !!c.outlook],
       ["AGENDA", !!(c.outlook || c.google_calendar)], ["WEB", !!c.web],
-      ["FOULÉE", store.get("share") !== "0" && !!readLS("foulee_v1")],
-      ["CO-PILOT", store.get("share") !== "0" && !!readLS("english_copilot_v1")]];
+      ["FOULÉE", store.get("share") === "1" && !!readLS("foulee_v1")],
+      ["CO-PILOT", store.get("share") === "1" && !!readLS("english_copilot_v1")]];
     $("sys").innerHTML = items.map(([n, on]) => `<span class="${on ? "on" : ""}"><i></i>${n}</span>`).join("");
   }
   const CONNECTORS = [
@@ -1414,10 +1493,10 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   function showHealth(h) {
     refreshSys(h);
     const cc = h.claude_check || {};
-    const origin = store.get("ckey") ? "de Jarvis" : copilotKey() ? "d’English Co-Pilot" : "du serveur";
+    const origin = store.get("ckey") ? "de Jarvis" : "du serveur";
     const c = h.connectors || {};
     const chips = [
-      [cc.ok ? "on" : "bad", cc.ok ? `CLAUDE OK · clé ${cc.source === "appli" ? origin : "serveur"}` : `CLAUDE : ${cc.detail || "clé à saisir"}`],
+      [cc.ok ? "on" : "bad", cc.ok ? `CLAUDE OK · clé ${cc.source === "appli" ? origin : "serveur"}` : `CLAUDE : ${cc.detail || "diagnostic à lancer"}`],
       [c.taf_ops && tafSession() ? "on" : "off", "TAF OPS" + (tafSession() ? "" : " · connexion requise")],
       [c.web ? "on" : "off", "WEB"],
       ...CONNECTORS.map(([key, label]) => {
@@ -1429,13 +1508,16 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   }
   $("testSrv").onclick = async () => {
     $("status").textContent = "Diagnostic en cours… (le premier réveil peut prendre quelques secondes)";
-    try { showHealth(await testServer($("srv").value, $("key").value, $("ckey").value)); }
+    try { showHealth(await testServer($("srv").value, $("key").value, $("ckey").value, { checkClaude: true })); }
     catch (e) { $("status").textContent = /clé/.test(e.message) ? "✕ Serveur joignable, mais la clé Jarvis est refusée." : "✕ Serveur injoignable (" + e.message + ")"; }
   };
   $("saveSettings").onclick = async () => {
-    store.set("url", $("srv").value.trim()); store.set("key", $("key").value.trim());
+    const base = serverBase($("srv").value);
+    if (!base) { $("status").textContent = "Adresse HTTPS requise, sauf pour la recette locale."; return; }
     const ck = $("ckey").value.replace(/\s+/g, "");
     if (ck && ck.length < 20) { $("status").textContent = "✕ Clé Claude trop courte : colle-la en entier."; return; }
+    store.set("url", base);
+    store.set("key", $("key").value.trim());
     store.set("ckey", ck);
     try { const h = await testServer(store.get("url"), store.get("key")); showHealth(h);
       if (h.claude_check && h.claude_check.ok) setTimeout(() => dlg.close(), 900); }

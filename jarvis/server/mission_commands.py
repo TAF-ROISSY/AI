@@ -7,7 +7,7 @@ PARIS = ZoneInfo("Europe/Paris")
 
 
 def handle(missions, command, argument, now):
-    if command in {"/rappel", "/rappel-recurrent"}:
+    if command in {"/rappel", "/rappel-recurrent", "/rappel-urgent"}:
         minutes, _, detail = argument.strip().partition(" ")
         if not minutes.isascii() or not minutes.isdecimal() or len(minutes) > 5:
             return "Utilisez /rappel MINUTES TEXTE."
@@ -17,7 +17,7 @@ def handle(missions, command, argument, now):
         recurring = command == "/rappel-recurrent"
         if recurring and delay == 0:
             return "Indiquez un intervalle d’au moins une minute."
-        mission_id = missions.schedule(detail, now + delay * 60,
+        mission_id = missions.schedule(detail, now + delay * 60, priority=1 if command == "/rappel-urgent" else 2,
                                        repeat_seconds=delay * 60 if recurring else None)
         return f"Rappel planifié. Référence : {mission_id}"
     if command == "/annuler-rappel":

@@ -1,4 +1,4 @@
-const CACHE = "jarvis-v22";
+const CACHE = "jarvis-v23";
 const SHELL = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "icon-180.png"];
 const shellUrls = new Set(SHELL.map((path) => new URL(path, self.registration.scope).href));
 
@@ -26,5 +26,17 @@ self.addEventListener("fetch", (event) => {
       if (cached) return cached;
       throw error;
     }
+  })());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  if (event.notification.tag !== "jarvis-urgent") return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const target = self.registration.scope;
+    const windows = await self.clients.matchAll({type: "window", includeUncontrolled: true});
+    const existing = windows.find((client) => shellUrls.has(client.url));
+    if (existing) return existing.focus();
+    return self.clients.openWindow(target);
   })());
 });

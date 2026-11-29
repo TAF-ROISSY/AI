@@ -59,3 +59,10 @@ class MissionsTest(unittest.TestCase):
         self.store.mark_read(item, stamp(29, 2))
         self.store.ingest_alert("fixture", "after", "Le matin", stamp(29, 7))
         self.assertEqual(handle(self.store, "/alertes-nuit", "", stamp(29, 8)), "Pendant la nuit")
+
+    def test_urgent_reminder_is_available_as_an_urgent_inbox_item(self):
+        from jarvis.server.mission_commands import handle
+
+        handle(self.store, "/rappel-urgent", "0 Appeler", 100)
+        self.store.tick(100)
+        self.assertEqual(self.store.list(inbox=True)[0]["priority"], 1)

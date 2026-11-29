@@ -16,7 +16,7 @@ function worker(fetch) {
       addEventListener: (name, handler) => handlers.set(name, handler),
     },
     caches: {
-      keys: async () => ["jarvis-v21", "jarvis-v22", "another-app"],
+      keys: async () => ["jarvis-v22", "jarvis-v23", "another-app"],
       delete: async (name) => deleted.push(name),
       open: async () => ({ match: async () => fallback }),
     },
@@ -29,7 +29,7 @@ test("le cache hors ligne se limite à l'interface publique de JARVIS", async ()
   let activation;
   handlers.get("activate")({ waitUntil: (task) => { activation = task; } });
   await activation;
-  assert.deepEqual(deleted, ["jarvis-v21"]);
+  assert.deepEqual(deleted, ["jarvis-v22"]);
 
   function dispatch(path, headers = []) {
     let response;
@@ -199,4 +199,31 @@ test("le tableau des appareils distingue les accès révoqués et les diagnostic
     {label: "Invalide"},
   ]);
   assert.deepEqual(Array.from(lines), ["Mac · Autorisé · Darwin arm64", "Windows · Inactif · Aucun diagnostic reçu"]);
+});
+
+test("les notifications navigateur respectent le mode conduite, la nuit et la déduplication", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf("  function browserAlertIds(");
+  const scope = vm.createContext({});
+  vm.runInContext(source.slice(start, source.indexOf("  let checkingAlerts", start)), scope);
+  const items = [{id: "new-1", priority: 1}, {id: "new-1", priority: 1}, {id: "old", priority: 1},
+                 {id: "ordinary", priority: 2}, {id: "critical", priority: 0}];
+  const seen = new Set(["old"]);
+  assert.deepEqual(Array.from(scope.browserAlertIds(items, seen, 7, "text")), ["new-1"]);
+  for (const [hour, mode] of [[23, "text"], [6, "voice"], [12, "drive"]]) {
+    assert.equal(scope.browserAlertIds(items, seen, hour, mode).length, 0);
+  }
+});
+
+test("la configuration refuse les destinations non chiffrées hors boucle locale", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf("  function serverBase(");
+  const scope = vm.createContext({URL});
+  vm.runInContext(source.slice(start, source.indexOf("  const claudeKey =", start)), scope);
+  assert.equal(scope.serverBase("https://example.test/prefix/"), "https://example.test/prefix");
+  assert.equal(scope.serverBase("http://127.0.0.1:8765/"), "http://127.0.0.1:8765");
+  for (const input of ["http://example.test", "http://localhost.example.test", "https://user@example.test",
+                       "https://example.test#fragment", "https://example.test?query=1", "javascript:void(0)"]) {
+    assert.equal(scope.serverBase(input), "");
+  }
 });
