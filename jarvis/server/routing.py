@@ -37,3 +37,31 @@ def complete(routes, budget, request_id, realm, text, *, provider=None, is_test=
             "within_reservation": within_reservation,
         }
     raise ProviderUnavailable("Aucune route autorisée disponible")
+
+
+def compare(routes, budget, request_id, realm, text, providers, *, is_test=False):
+    """Compare deux fournisseurs explicitement choisis sans élargir leur périmètre."""
+    names = tuple(providers)
+    if len(names) != 2 or len(set(names)) != 2:
+        raise ValueError("Deux fournisseurs distincts requis")
+    choices = [
+        next((route for route in routes if route.provider == name and realm in route.realms), None)
+        for name in names
+    ]
+    if None in choices:
+        raise ProviderUnavailable("Fournisseur absent de ce périmètre")
+    from .budget import BudgetExceeded
+    results = []
+    for index, route in enumerate(choices):
+        try:
+            result = complete([route], budget, f"{request_id}:compare:{index}",
+                              realm, text, is_test=is_test)
+        except (BudgetExceeded, ProviderUnavailable) as error:
+            if not results:
+                raise
+            results.append({"provider": route.provider, "error": str(error)})
+            break
+        results.append(result)
+        if not result["within_reservation"]:
+            break
+    return results
