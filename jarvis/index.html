@@ -227,7 +227,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <button class="btn" id="commandConversation">Conversation en cours</button>
   </div>
   <p id="commandModel"></p>
-  <details class="command-detail"><summary>Activité de la conversation</summary><ol class="command-history" id="commandHistory"></ol></details>
+  <details class="command-detail"><summary>Activité de la conversation</summary><ol class="command-history" id="commandHistory"></ol><button class="btn" id="commandSync">Charger le fil depuis le serveur</button><p id="commandSyncStatus" role="status"></p></details>
   <details class="command-detail"><summary>Budget et sécurité</summary>
     <p id="commandSecurity"></p>
     <button class="btn" id="commandBudget">Consulter le budget</button>
@@ -1134,10 +1134,33 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       ? "Clé JARVIS configurée sur cet appareil."
       : "Configuration de l’accès requise.";
     $("commandBudgetStatus").textContent = "";
+    $("commandSyncStatus").textContent = "";
     $("commandStatus").textContent = !navigator.onLine ? "Hors connexion" :
       activeReports.size ? `${activeReports.size} rapport(s) en cours` : "Aucun rapport en cours";
     $("commandModel").textContent = $("modelInfo").textContent || "Aucun modèle utilisé dans ce fil.";
     commandCenter.showModal();
+  };
+  $("commandSync").onclick = async () => {
+    const button = $("commandSync"), status = $("commandSyncStatus");
+    const session = store.get("session");
+    if (!session || !cfg().url || !cfg().key) { status.textContent = "Aucun fil serveur sélectionné."; return; }
+    button.disabled = true;
+    try {
+      const data = await api(`/api/v1/sessions/${encodeURIComponent(session)}`);
+      const items = data.items;
+      if (!Array.isArray(items)) throw new Error("Historique indisponible");
+      commandHistory.replaceChildren();
+      for (const turn of items.slice(-25)) {
+        const li = document.createElement("li");
+        li.textContent = `${turn.message} — ${turn.reply}`;
+        commandHistory.append(li);
+      }
+      status.textContent = items.length ? "Fil chargé." : "Aucun message retrouvé.";
+    } catch {
+      status.textContent = "L’historique est indisponible sur ce serveur.";
+    } finally {
+      button.disabled = false;
+    }
   };
   $("commandBudget").onclick = async () => {
     const status = $("commandBudgetStatus"), button = $("commandBudget");

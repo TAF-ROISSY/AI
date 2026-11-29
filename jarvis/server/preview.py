@@ -4,7 +4,6 @@ import argparse
 import hmac
 import json
 import os
-import secrets
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,6 +11,7 @@ from pathlib import Path
 
 from .budget import Budget
 from .connectors import Connectors, Operation
+from .conversations import Conversations
 from .memory import Memory
 from .mission_commands import handle
 from .missions import Missions
@@ -48,6 +48,11 @@ class Preview(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             self.send_json(200, {"version": "recette-locale", "connectors": {}})
+            return
+        if self.path.startswith("/api/v1/sessions/"):
+            if self.authorized():
+                session = self.path.removeprefix("/api/v1/sessions/")
+                self.send_json(200, {"items": self.server.conversations.history(session)})
             return
         if self.path == "/api/v1/budget":
             if self.authorized():
@@ -121,12 +126,18 @@ class Preview(BaseHTTPRequestHandler):
             reply = handle(self.server.missions, command, argument, int(time.time()))
             if reply is None:
                 reply = "Recette locale : /noter TEXTE, /chercher MOT, /rappel MINUTES TEXTE, /missions ou /alertes."
+        session = self.server.conversations.record(data.get("session_id"), message, reply)
         self.send_json(200, {"reply": reply, "speech": reply, "steps": 1, "model": "RECETTE LOCALE",
-                             "session_id": str(secrets.token_hex(16))})
+                             "session_id": session})
 
     def do_DELETE(self):
-        if self.authorized():
-            self.send_json(501, {"detail": "Les sessions distantes sont indisponibles en recette locale"})
+        if not self.authorized():
+            return
+        if self.path.startswith("/api/v1/sessions/"):
+            self.server.conversations.delete(self.path.removeprefix("/api/v1/sessions/"))
+            self.send_json(200, {"deleted": True})
+        else:
+            self.send_json(404, {"detail": "Route inconnue"})
 
 
 def make_server(port, key, database):
@@ -137,6 +148,7 @@ def make_server(port, key, database):
     server = ThreadingHTTPServer(("127.0.0.1", port), Preview)
     server.key = key.encode("utf-8")
     server.budget = Budget(database)
+    server.conversations = Conversations(database)
     server.memory = memory
     server.missions = missions
     server.connectors = Connectors(
