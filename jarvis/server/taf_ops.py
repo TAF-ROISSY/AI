@@ -68,6 +68,11 @@ class TafOps:
             path = "/finance/recovery"
             if reference is not None:
                 path += "/clients/" + segment(reference)
+        elif resource in {"receivables_history", "receivables_aging"}:
+            path = ("/finance/recovery/gl-history" if resource == "receivables_history"
+                    else "/finance/recovery/aging/" + segment(reference))
+            if resource == "receivables_history" and reference is not None:
+                raise ValueError("Historique global sans référence")
         elif resource == "case_workspace":
             path = "/cases/" + segment(reference) + "/workspace"
         elif resource in {"litigations", "finance_stats"}:

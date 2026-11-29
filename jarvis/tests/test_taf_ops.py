@@ -99,3 +99,14 @@ class TafOpsTest(unittest.TestCase):
         self.assertTrue(signer.full_url.endswith("/documents/download-url"))
         self.assertEqual(metadata.get_header("Authorization"), "Bearer test-token")
         self.assertIsNone(storage.get_header("Authorization"))
+
+    def test_recovery_history_and_aging_use_existing_get_endpoints(self):
+        for resource, reference, expected in (
+            ("receivables_history", None, "/finance/recovery/gl-history"),
+            ("receivables_aging", "31-60", "/finance/recovery/aging/31-60"),
+        ):
+            self.http.open.return_value = Response(b"{}")
+            self.client.read(OWNER, resource, reference=reference)
+            request = self.http.open.call_args.args[0]
+            self.assertEqual(request.get_method(), "GET")
+            self.assertTrue(request.full_url.endswith(expected))
