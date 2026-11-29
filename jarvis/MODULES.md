@@ -172,3 +172,24 @@ Les résultats codés mais insuffisants pour clôturer un critère sont détaill
 | 015 | Copie complète et restauration SQLite vérifiées en local. |
 
 Références d’intégration : [Microsoft Graph](https://learn.microsoft.com/en-us/graph/api/user-list-messages?view=graph-rest-1.0), [MCP](https://ruby.sdk.modelcontextprotocol.io/client/lifecycle/) et [autorisation JWT AWS](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html).
+
+## Troisième passage
+
+| Module | Code et validation de ce passage |
+|---|---|
+| 001–002 | Reprise des fils récents depuis le centre de commande. Test du classement par dernière activité. |
+| 003 | Relecture facultative des dictées en mode écrit. Test du maintien du comportement en conduite. |
+| 004 | Comparaison de deux fournisseurs explicites avec limite budgétaire. Test sur fournisseurs simulés. |
+| 005 | Correction versionnée depuis le dialogue local. Test HTTP. |
+| 006 | Rapprochement manuel des actions incertaines, sans réessai. Test du refus de rejouer la même action. |
+| 007 | Historique du grand livre et tranches de retard sur les API existantes. Tests simulés. |
+| 008 | Briefing assemblé à partir des lectures Microsoft, avec indication de couverture partielle. Tests simulés. |
+| 009 | Arrêt d'urgence persistant et ré-enrôlement. Test après redémarrage. |
+| 010 | Désactivation et audit de l'outil MCP. Test du refus d'appel direct. |
+| 011 | Rapport entre 23 h et 7 h en heure de Paris. Test des bornes. |
+| 012 | Mesure du 95e percentile de latence et du coût d'un lot. Tests du calcul et des entrées invalides. |
+| 013 | Rejet des en-têtes Host hors boucle locale. Test HTTP. |
+| 014 | Détail des montants confirmés et réservés par modèle. Test de compatibilité SQLite. |
+| 015 | Paquet de recette à partir d'une révision Git, avec empreinte SHA-256. |
+
+Les critères d'avancement restent à 41 sur 75. Le troisième passage ferme une partie des travaux à l'intérieur des critères encore ouverts. La recette visuelle, les comptes et appareils réels et l'hôte privé restent à vérifier.

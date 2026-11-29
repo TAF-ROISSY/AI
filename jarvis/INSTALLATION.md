@@ -36,3 +36,9 @@ Pour exporter les notes d'un seul univers vers un nouveau fichier, utiliser `pyt
 ### Sauvegarde et restauration locales
 
 Créer une copie complète vérifiée dans un répertoire privé : `python3 -m jarvis.server.backup /chemin/prive/memory.sqlite /chemin/prive/backup.sqlite`. Pour restaurer, recopier la sauvegarde vers un nouveau chemin, puis tester le démarrage sur cette nouvelle base. Protéger les fichiers par les permissions du dossier et le chiffrement du volume. L'historique de recette contient des échanges, et la sauvegarde conserve aussi cet historique.
+
+### Préparation d'un paquet de recette
+
+Depuis la révision Git retenue, utiliser `sh jarvis/tests/package-preview.sh /chemin/vers/jarvis-recette.tar`. La commande archive uniquement les fichiers versionnés sous `jarvis/` et affiche l'empreinte SHA-256. Conserver l'archive précédente pour un retour arrière. Rattacher la base de recette privée à part, après vérification de sa sauvegarde. Le paquet est destiné à une utilisation locale et ne configure aucun service AWS.
+
+Pour reprendre un fil en recette, ouvrir le centre de commande puis **Reprendre un fil récent**. Pour corriger une note, effectuer `/notes MOT` puis `/corriger-note ID NOUVEAU TEXTE`. Le rapport nocturne est disponible sous `/alertes-nuit`.
