@@ -18,3 +18,14 @@ class ConversationsTest(unittest.TestCase):
             self.assertEqual(restarted.history(chosen), [])
             restarted.delete(first)
             self.assertEqual(restarted.history(first), [])
+
+    def test_recent_threads_use_first_message_and_latest_activity(self):
+        with TemporaryDirectory() as directory:
+            db = Conversations(Path(directory) / "db.sqlite")
+            a = db.record(None, "Première demande", "R")
+            b = db.record(None, "Autre fil", "R")
+            db.record(a, "Activité récente", "R")
+            self.assertEqual(db.recent(), [
+                {"session_id": a, "title": "Première demande"},
+                {"session_id": b, "title": "Autre fil"},
+            ])

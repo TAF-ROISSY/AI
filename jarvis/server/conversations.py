@@ -41,6 +41,17 @@ class Conversations:
             """, (session,)).fetchall()
         return [{"message": message, "reply": reply} for message, reply in reversed(rows)]
 
+    def recent(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            rows = db.execute("""
+                SELECT session, substr(message, 1, 100) FROM conversation_turn
+                WHERE id IN (SELECT MIN(id) FROM conversation_turn GROUP BY session
+                             ORDER BY MAX(id) DESC LIMIT 25)
+                ORDER BY (SELECT MAX(last.id) FROM conversation_turn AS last
+                          WHERE last.session = conversation_turn.session) DESC
+            """).fetchall()
+        return [{"session_id": session, "title": title} for session, title in rows]
+
     def delete(self, session):
         if valid_session(session):
             with closing(sqlite3.connect(self.path)) as db, db:

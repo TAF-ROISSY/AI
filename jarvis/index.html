@@ -227,7 +227,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <button class="btn" id="commandConversation">Conversation en cours</button>
   </div>
   <p id="commandModel"></p>
-  <details class="command-detail"><summary>Activité de la conversation</summary><ol class="command-history" id="commandHistory"></ol><button class="btn" id="commandSync">Charger le fil depuis le serveur</button><p id="commandSyncStatus" role="status"></p></details>
+  <details class="command-detail"><summary>Activité de la conversation</summary><ol class="command-history" id="commandHistory"></ol><button class="btn" id="commandSync">Charger le fil depuis le serveur</button><p id="commandSyncStatus" role="status"></p><button type="button" class="btn" id="commandRecent">Reprendre un fil récent</button><ul id="commandSessions"></ul></details>
   <details class="command-detail"><summary>Budget et sécurité</summary>
     <p id="commandSecurity"></p>
     <button class="btn" id="commandBudget">Consulter le budget</button>
@@ -1163,6 +1163,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       : "Configuration de l’accès requise.";
     $("commandBudgetStatus").textContent = "";
     $("commandSyncStatus").textContent = "";
+    $("commandSessions").replaceChildren();
     $("commandStatus").textContent = !navigator.onLine ? "Hors connexion" :
       activeReports.size ? `${activeReports.size} rapport(s) en cours` : "Aucun rapport en cours";
     $("commandModel").textContent = $("modelInfo").textContent || "Aucun modèle utilisé dans ce fil.";
@@ -1186,6 +1187,41 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       status.textContent = items.length ? "Fil chargé." : "Aucun message retrouvé.";
     } catch {
       status.textContent = "L’historique est indisponible sur ce serveur.";
+    } finally {
+      button.disabled = false;
+    }
+  };
+  $("commandRecent").onclick = async () => {
+    const status = $("commandSyncStatus"), list = $("commandSessions"), button = $("commandRecent");
+    if (busy || !cfg().url || !cfg().key) { status.textContent = "Connexion requise et dialogue au repos."; return; }
+    button.disabled = true;
+    list.replaceChildren();
+    try {
+      const {items} = await api("/api/v1/sessions");
+      for (const turn of items.slice(0, 25)) {
+        if (typeof turn.title !== "string" || !/^[a-f0-9]{32}$/.test(turn.session_id)) continue;
+        const row = document.createElement("li"), action = document.createElement("button");
+        action.type = "button";
+        action.className = "btn";
+        action.textContent = turn.title;
+        action.onclick = () => {
+          if (busy) { status.textContent = "Attends la fin de la réponse."; return; }
+          if (store.get("session") !== turn.session_id) {
+            stopVoice(); handsFree = false;
+            if (recState) cancelRecording();
+            feed.replaceChildren();
+            $("modelInfo").textContent = "";
+            app.classList.remove("chat"); app.classList.add("idle");
+          }
+          store.set("session", turn.session_id);
+          $("commandSync").click();
+        };
+        row.append(action);
+        list.append(row);
+      }
+      status.textContent = list.children.length ? "Choisis le fil à reprendre." : "Aucun fil disponible.";
+    } catch {
+      status.textContent = "Les fils récents sont indisponibles sur ce serveur.";
     } finally {
       button.disabled = false;
     }

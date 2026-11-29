@@ -51,6 +51,10 @@ class Preview(BaseHTTPRequestHandler):
         if self.path == "/health":
             self.send_json(200, {"version": "recette-locale", "connectors": {}})
             return
+        if self.path == "/api/v1/sessions":
+            if self.authorized():
+                self.send_json(200, {"items": self.server.conversations.recent()})
+            return
         if self.path.startswith("/api/v1/sessions/"):
             if self.authorized():
                 session = self.path.removeprefix("/api/v1/sessions/")
