@@ -303,6 +303,11 @@ input,select{background:#f4f6fa;border:1px solid #e8ecf3;color:#19233d;border-ra
 .hist-head h2{color:#19233d}.kpi{border:0;box-shadow:0 5px 18px #1a294b0b}.mobile-dock{background:rgba(255,255,255,.95);border-radius:22px 22px 0 0}.dock-result{background:#ed6d42;color:white}.dock-link{color:#667691}.dock-link span{color:#334963}
 button.primary{background:#ed6d42;color:#fff;border-color:#ed6d42}
 }
+
+.private-price{display:none!important}.settings-page{display:none}.fil-setting{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0;padding:12px;background:var(--bg);border-radius:12px}.fil-setting strong{grid-column:1/-1}.fil-setting label{font-size:12px;color:var(--muted)}.fil-setting input{display:block;margin-top:5px}
+body[data-tab="settings"] .settings-page{display:grid;gap:12px;margin-top:16px}body[data-tab="settings"] .layout,body[data-tab="settings"] #historique{display:none!important}
+@media(max-width:720px){.mobile-dock{grid-template-columns:48px minmax(0,1fr) 62px 64px!important;gap:3px!important}.dock-link{font-size:10px!important}.dock-result small{display:none}.dock-result strong{font-size:18px}.fil-table td:nth-child(5){grid-column:1;grid-row:3}.fil-table td:nth-child(6){grid-column:2;grid-row:3}.fil-table td:nth-child(7){grid-column:1;grid-row:4}.fil-table td:nth-child(8){grid-column:2;grid-row:4}}
+@media(min-width:721px){.mobile-dock{display:flex;position:sticky;bottom:0;background:var(--panel);padding:10px;gap:10px;z-index:20}.dock-result{display:none}.dock-link span{margin-right:6px}body[data-tab="ticket"] .layout{display:grid} }
 </style></head><body>
 
 <div class="wrap">
@@ -344,7 +349,7 @@ button.primary{background:#ed6d42;color:#fff;border-color:#ed6d42}
       <!-- Filaments -->
       <section class="card">
         <h2>Filaments <span class="tag">AMS</span></h2>
-        <p class="hint">Une ligne par bobine utilisée. Prix Bambu Lab indicatifs, à ajuster selon votre commande (bobine ou recharge, promo).</p>
+        <p class="hint">Une ligne par bobine utilisée. Modifie les tarifs dans Paramètres.</p>
 
         <div class="row-tools" style="margin:0 0 12px">
           <span class="callout">Purge :</span>
@@ -357,7 +362,7 @@ button.primary{background:#ed6d42;color:#fff;border-color:#ed6d42}
         <div class="fil-table">
           <table>
             <thead><tr>
-              <th></th><th>Filament</th><th>Prix bobine €</th><th>Poids g</th>
+              <th></th><th>Filament</th><th class="private-price">Prix bobine €</th><th class="private-price">Poids g</th>
               <th>Pièce g</th><th class="purgecol slc">Purge g</th><th class="purgecol slc">Tour g</th>
               <th style="text-align:right">Coût</th><th></th>
             </tr></thead>
@@ -373,15 +378,15 @@ button.primary{background:#ed6d42;color:#fff;border-color:#ed6d42}
 
         <div class="row-tools">
           <button type="button" id="addFil">+ Ajouter une bobine</button>
-          <label class="f" style="flex-direction:row;align-items:center;gap:8px">Frais de port Bambu <span class="u">€/kg</span>
+          <label id="portSetting" class="f" style="flex-direction:row;align-items:center;gap:8px">Frais de port Bambu <span class="u">€/kg</span>
             <input id="port" type="number" min="0" step="0.1" style="width:90px"></label>
         </div>
       </section>
 
       <!-- Machine -->
-      <section class="card">
+      <section class="card" id="machineSettings">
         <h2>Imprimante &amp; énergie</h2>
-        <p class="hint">Le modèle pré-remplit prix et consommation moyenne. Tout reste modifiable.</p>
+        <p class="hint">Renseigne ton prix d’achat et la consommation moyenne constatée. Les montants conservés sont modifiables.</p>
         <div class="grid">
           <label class="f">Modèle<select id="printer"></select></label>
           <label class="f">Prix d'achat <span class="u">€</span><input id="pPrix" type="number" min="0" step="1"></label>
@@ -464,14 +469,15 @@ button.primary{background:#ed6d42;color:#fff;border-color:#ed6d42}
     </div>
   </section>
 
+  <section id="settingsPage" class="settings-page"><div class="card"><h2>Paramètres</h2><p class="hint">Personnalise ton imprimante et les tarifs utilisés pour tes calculs.</p></div><div id="machineSlot"></div><section class="card"><h2>Prix des filaments</h2><p class="hint">Modifie le prix et le poids des bobines utilisées dans ce projet.</p><div id="filSettings"></div><div id="portSlot"></div></section></section>
   <nav class="mobile-dock" aria-label="Navigation du calculateur">
     <button class="dock-link" type="button" data-tab="saisie"><span>⌂</span>Calcul</button>
     <button class="dock-result" type="button" id="mobileResult" aria-label="Afficher le détail du coût">
       <span class="dock-label">Coût estimé</span><strong id="mobileUnit">0,00 €</strong><small id="mobileVente">Conseil<br>0,00 €</small>
     </button>
-    <button class="dock-link" type="button" data-tab="historique"><span>▤</span>Historique</button>
+    <button class="dock-link" type="button" data-tab="historique"><span>▤</span>Historique</button><button class="dock-link" type="button" data-tab="settings"><span>⚙</span>Paramètres</button>
   </nav>
-  <span class="badge">v2.0 iPhone</span>
+  <span class="badge">v2.1 iPhone</span>
   <p class="foot">Prix filaments et imprimantes : valeurs indicatives Bambu Lab Europe, à vérifier sur la boutique au moment de la commande. Vos réglages, l'historique et les achats sont mémorisés dans ce navigateur : utilisez « Sauvegarder » de temps en temps pour en garder une copie. Le fichier importé est lu sur votre appareil, il n'est envoyé nulle part.</p>
 </div>
 
@@ -480,8 +486,11 @@ button.primary{background:#ed6d42;color:#fff;border-color:#ed6d42}
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(() => {}));
 }
+document.getElementById("machineSlot").appendChild(document.getElementById("machineSettings"));
+document.getElementById("portSlot").appendChild(document.getElementById("portSetting"));
 function showMobileTab(tab) {
   document.body.dataset.tab=tab;
+  window.dispatchEvent(new Event("settings-open"));
   document.querySelectorAll(".dock-link").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===tab?"page":"false"));
   window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -496,6 +505,7 @@ const PRINTERS = {
   "P1S":     {prix:649, w:120},
   "P2S":     {prix:799, w:130},
   "X1 Carbon": {prix:1199, w:140},
+  "X2D": {prix:0, w:0},
   "H2D":     {prix:1899, w:200},
   "Autre":   {prix:500, w:120}
 };
@@ -511,13 +521,14 @@ const EXAMPLE = {
     {type:"PLA Basic", col:"#c62828", prix:22.99, poids:1000, g:21, pu:18.2, tour:1.9},
     {type:"PLA Matte", col:"#f2efe9", prix:22.99, poids:1000, g:14, pu:15.1, tour:1.5}
   ],
-  printer:"P1S", pPrix:649, pVie:5000, pW:120, kwh:0.1952, maint:0.10,
+  printer:"X2D", pPrix:0, pVie:5000, pW:0, kwh:0.1952, maint:0.10,
   echec:8, mo:15, taux:20, conso:0.30, marge:40
 };
 let S;
 const KEY="prix-revient-3d-v1";
 try{ S = JSON.parse(localStorage.getItem(KEY)) || null; }catch(e){ S=null; }
 if(!S) S = structuredClone(EXAMPLE);
+if(!S.x2dConfigured){ S.printer="X2D"; S.x2dConfigured=true; }
 
 const $ = id => document.getElementById(id);
 const eur = n => (isFinite(n)?n:0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
@@ -554,6 +565,11 @@ function setMode(m, recalc=true){
 $("modeSlicer").onclick=()=>setMode("slicer");
 $("modeEst").onclick=()=>setMode("est");
 
+function renderFilSettings(){
+  const box=$("filSettings"); box.innerHTML="";
+  S.fils.forEach((f,i)=>{const row=document.createElement("div"); row.className="fil-setting"; const name=document.createElement("strong"); name.textContent=(i+1)+". "+f.type; const price=document.createElement("label"); price.textContent="Prix bobine (€)"; const a=document.createElement("input"); a.type="number";a.min="0";a.step="0.01";a.value=f.prix;price.appendChild(a); const weight=document.createElement("label");weight.textContent="Poids bobine (g)";const b=document.createElement("input");b.type="number";b.min="1";b.step="50";b.value=f.poids;weight.appendChild(b);row.append(name,price,weight);box.appendChild(row);a.addEventListener("input",()=>{f.prix=num(a.value); $("fp"+i).value=a.value;S.tarifs=S.tarifs||{};S.tarifs[f.type]=f.prix;calc();});b.addEventListener("input",()=>{f.poids=num(b.value);$("fw"+i).value=b.value;calc();});});
+}
+window.addEventListener("settings-open",renderFilSettings);
 function renderFils(){
   const tb=$("fils"); tb.innerHTML="";
   S.fils.forEach((f,i)=>{
@@ -562,8 +578,8 @@ function renderFils(){
     tr.innerHTML = `
       <td><input type="color" class="swatch" id="fc${i}" value="${f.col}" aria-label="Couleur"></td>
       <td><select class="sm" id="ft${i}">${opts}</select>${f.label?`<span class="fname" title="${f.label}">${f.label}</span>`:""}</td>
-      <td><input class="sm" type="number" id="fp${i}" step="0.01" min="0" value="${f.prix}"></td>
-      <td><input class="sm" type="number" id="fw${i}" step="50" min="1" value="${f.poids}"></td>
+      <td class="private-price"><input class="sm" type="number" id="fp${i}" step="0.01" min="0" value="${f.prix}"></td>
+      <td class="private-price"><input class="sm" type="number" id="fw${i}" step="50" min="1" value="${f.poids}"></td>
       <td><input class="sm" type="number" id="fg${i}" step="0.1" min="0" value="${f.g}"></td>
       <td class="slc"><input class="sm" type="number" id="fu${i}" step="0.1" min="0" value="${f.pu}"></td>
       <td class="slc"><input class="sm" type="number" id="fo${i}" step="0.1" min="0" value="${f.tour}"></td>
@@ -577,10 +593,11 @@ function renderFils(){
     tr.querySelector("button.x").onclick=()=>{ S.fils.splice(i,1); renderFils(); };
   });
   document.querySelectorAll(".slc").forEach(el=>el.hidden = S.mode!=="slicer");
+  renderFilSettings();
   calc();
 }
 $("addFil").onclick=()=>{ S.fils.push({type:"PLA Basic",col:"#2e7dd7",prix:22.99,poids:1000,g:0,pu:0,tour:0}); renderFils(); };
-$("reset").onclick=()=>{ const keep={}; ["tarifs","hist","achats"].forEach(k=>keep[k]=S[k]); S=Object.assign(structuredClone(EXAMPLE),keep); fillInputs(); };
+$("reset").onclick=()=>{ const keep={}; ["tarifs","hist","achats","printer","pPrix","pVie","pW","kwh","maint","x2dConfigured"].forEach(k=>keep[k]=S[k]); S=Object.assign(structuredClone(EXAMPLE),keep); fillInputs(); };
 
 const COLORS = {mat:"var(--accent)", purge:"var(--purge)", elec:"#e0b100", amort:"#3a86c8", echec:"#c2412d", mo:"var(--ok)", conso:"var(--muted)"};
 let last=null;
@@ -656,7 +673,7 @@ function matchType(name, type){
 }
 function matchPrinter(s){
   s=s||"";
-  const t=[[/a1 ?mini/i,"A1 mini"],[/\bA1\b/i,"A1"],[/p1s|p1p/i,"P1S"],[/p2s/i,"P2S"],[/x1/i,"X1 Carbon"],[/h2d/i,"H2D"]];
+  const t=[[/a1 ?mini/i,"A1 mini"],[/\bA1\b/i,"A1"],[/p1s|p1p/i,"P1S"],[/p2s/i,"P2S"],[/x2d/i,"X2D"],[/x1/i,"X1 Carbon"],[/h2d/i,"H2D"]];
   for(const [re,k] of t) if(re.test(s)) return k;
   return null;
 }
