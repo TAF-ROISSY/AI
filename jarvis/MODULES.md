@@ -193,3 +193,16 @@ Références d’intégration : [Microsoft Graph](https://learn.microsoft.com/en
 | 015 | Paquet de recette à partir d'une révision Git, avec empreinte SHA-256. |
 
 Les critères d'avancement restent à 41 sur 75. Le troisième passage ferme une partie des travaux à l'intérieur des critères encore ouverts. La recette visuelle, les comptes et appareils réels et l'hôte privé restent à vérifier.
+
+## Recettes locales supplémentaires
+
+| Module | Vérifié sur ce lot | Critère restant |
+|---|---|---|
+| 004 | Comparaison explicite via le dialogue avec deux fournisseurs simulés. | Appels réels, tarifs et collaboration entre modèles. |
+| 005 | Recherche par similarité avec vecteurs simulés et séparation des espaces. | Choix, raccordement et évaluation du moteur local d’embeddings et restauration sur l’hôte privé. |
+| 006 | Le dialogue propose un rappel. Seule la confirmation authentifiée l’enregistre. Un deuxième appel est refusé. | Approbation et rapprochement des opérations externes. |
+| 008 | En-têtes de messages iCloud non lus, avec une boîte simulée ouverte en lecture seule. | Calendrier iCloud, brouillons et test du compte réel. |
+| 010 | Lancement d’un processus MCP local, initialisation et lecture des missions via son entrée et sa sortie standard. | Interopérabilité avec le client visé et configuration par compte. |
+| 014 | Détail par modèle des charges confirmées et des réservations affiché dans le centre de commande. | Agrégations par mission et connecteur et mesure de tous les appels réels. |
+
+La grille demeure à 41 critères sur 75. L'autorisation de production est distincte de ces essais. Les paramètres [iCloud Mail](https://support.apple.com/en-us/102525) sont documentés par Apple.

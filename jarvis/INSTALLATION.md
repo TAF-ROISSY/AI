@@ -42,3 +42,5 @@ Créer une copie complète vérifiée dans un répertoire privé : `python3 -m j
 Depuis la révision Git retenue, utiliser `sh jarvis/tests/package-preview.sh /chemin/vers/jarvis-recette.tar`. La commande archive uniquement les fichiers versionnés sous `jarvis/` et affiche l'empreinte SHA-256. Conserver l'archive précédente pour un retour arrière. Rattacher la base de recette privée à part, après vérification de sa sauvegarde. Le paquet est destiné à une utilisation locale et ne configure aucun service AWS.
 
 Pour reprendre un fil en recette, ouvrir le centre de commande puis **Reprendre un fil récent**. Pour corriger une note, effectuer `/notes MOT` puis `/corriger-note ID NOUVEAU TEXTE`. Le rapport nocturne est disponible sous `/alertes-nuit`.
+
+Le dialogue local accepte `/proposer-rappel 5 Appeler le cabinet`. La carte de validation doit être confirmée avant l'enregistrement. `/comparer openai anthropic TEXTE` compare des routes configurées par l'intégrateur. Le démarrage standard ne configure aucun fournisseur. Le connecteur iCloud en lecture requiert un compte autorisé et un mot de passe d'application conservé côté serveur.

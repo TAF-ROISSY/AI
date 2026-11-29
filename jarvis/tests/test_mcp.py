@@ -33,3 +33,28 @@ class McpTest(unittest.TestCase):
         call = connection.dispatch({**base, "method": "tools/call", "params": {"name": "missions_list"}})
         self.assertEqual(call["error"]["code"], -32000)
         missions.list.assert_not_called()
+
+    def test_stdio_process_can_initialize_and_list_local_missions(self):
+        import json
+        import subprocess
+        import sys
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from jarvis.server.missions import Missions
+
+        with TemporaryDirectory() as directory:
+            database = Path(directory) / "db.sqlite"
+            Missions(database).schedule("Vérifier le dossier", 100)
+            messages = [
+                {"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25"}},
+                {"method": "notifications/initialized"},
+                {"id": 2, "method": "tools/call", "params": {"name": "missions_list"}},
+            ]
+            source = "\n".join(json.dumps({"jsonrpc": "2.0", **message}) for message in messages)
+            result = subprocess.run([sys.executable, "-m", "jarvis.server.mcp_stdio", "--database", str(database)],
+                                    input=source + "\n", capture_output=True, text=True, timeout=5, check=True)
+            replies = [json.loads(line) for line in result.stdout.splitlines()]
+            self.assertEqual([reply["id"] for reply in replies], [1, 2])
+            self.assertIn("Vérifier le dossier", replies[1]["result"]["content"][0]["text"])
+            self.assertIn('"event": "completed"', result.stderr)

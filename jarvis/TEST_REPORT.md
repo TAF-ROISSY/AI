@@ -22,3 +22,5 @@ Bilan du 29 novembre 2026 : 34 tests réussis en local. Les nouveaux tests couvr
 Deuxième passage du 29 novembre 2026 : 47 tests locaux réussis, dont les parcours HTTP du dialogue et du budget simulés, et les composants d’approbation, d’identité, de sauvegarde et de connecteurs. Aucune dépense IA ni opération de production.
 
 Troisième passage : 58 tests locaux réussis (9 JavaScript et 49 Python). La recette HTTP couvre notamment les corrections de notes depuis le dialogue et le refus d'une adresse d'hôte extérieure. Les appels TAF OPS, Microsoft et IA restent simulés.
+
+Recettes locales supplémentaires : 62 tests réussis (10 JavaScript et 52 Python). Le parcours HTTP vérifie la comparaison de fournisseurs simulés et la validation unique d’un rappel. Le test MCP démarre un vrai processus local et vérifie ses réponses JSON-RPC. Les essais d’iCloud et des embeddings utilisent des doubles.
