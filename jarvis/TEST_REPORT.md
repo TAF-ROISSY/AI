@@ -1,6 +1,6 @@
 # Rapport de tests
 
-Commande exécutée : `sh jarvis/tests/check.sh`. Résultat : trois tests JavaScript et dix-neuf tests Python réussis, plus contrôles de syntaxe JavaScript.
+Commande exécutée : `sh jarvis/tests/check.sh`. Résultat : six tests JavaScript et vingt-huit tests Python réussis, plus contrôles de syntaxe JavaScript.
 
 - JavaScript : cache, interruption vocale et contrôle de la saisie en conduite, avec doubles de navigateur.
 - SQLite réel : plafonds, concurrence, déduplication persistante, dépassement constaté et mémoire séparée par univers.
@@ -16,3 +16,5 @@ Le test HTTP a servi le client sur la boucle locale, vérifié le contrôle d’
 Six tests TAF OPS sur réponses simulées couvrent identité, droits, routes, filtres, décimales, refus amont et redirections. Aucun appel vers TAF OPS réel.
 
 Rappels : planification, échéance, priorité, concurrence, annulation et accusé de lecture sur SQLite, avec vérification HTTP après redémarrage. Import mémoire : rejet atomique d'un lot invalide, provenance, déduplication et séparation des univers.
+
+Bilan du 29 novembre 2026 : 34 tests réussis en local. Les nouveaux tests couvrent les états du réacteur, le manifeste, les réglages de voix, les contrats IA simulés, l’export de notes, les rappels périodiques, l’extension TAF sur double, le briefing, l’agent local, les chemins autorisés et la lecture du budget. Le scénario HTTP couvre aussi les alertes et le registre de connecteurs. Aucun fournisseur ou service réel n’a été appelé.

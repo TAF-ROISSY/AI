@@ -141,3 +141,13 @@ Avancement du lot : **40 % (2/5)**. Le contrôle suppose des attributs de sessio
 - Restant : couverture de tous les appels réels et supervision de l'hôte.
 
 Avancement du lot : **60 % (3/5)**. Aucun appel payant utilisé pour la recette.
+
+## JAR-015 · Déploiement progressif
+
+- Réalisé : branche dédiée et recette HTTP locale sans dépendance payante.
+- Réalisé : vérification reproductible et workflow GitHub de test sans étape de déploiement.
+- Réalisé : critères de mise en service et procédure de retour arrière documentés.
+- Restant : préproduction privée reproductible avec sauvegardes et exercice de restauration.
+- Restant : recette réelle, validation du propriétaire et mise en production autorisée.
+
+Avancement du lot : **60 % (3/5)**. La suite est verte en local. Vérifier séparément l'exécution GitHub.

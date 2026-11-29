@@ -56,3 +56,5 @@ Les appels payants restent à raccorder. Le plafond de test est cumulé et les t
 Aucun composant tiers n’a été ajouté. Avant une réutilisation open source, relever le dépôt, la version, la licence, l’activité de maintenance, les dépendances et les accès aux données. La disponibilité des douze références fournies figure dans [OPEN_SOURCE_AUDIT.md](OPEN_SOURCE_AUDIT.md).
 
 Voir le [point de reprise](PROGRESS.md), l’[architecture](ARCHITECTURE.md) et le [rapport de tests](TEST_REPORT.md).
+
+Voir les [bilans par module et les critères d’avancement](MODULES.md).

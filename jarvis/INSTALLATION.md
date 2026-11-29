@@ -28,3 +28,7 @@ Importer du Markdown ou du texte UTF-8 en précisant une provenance. Le format J
 ```sh
 python3 -m jarvis.server.import_memory --database /chemin/prive/memory.sqlite --realm personal --source "Export Claude" notes.md
 ```
+
+Pour un rappel périodique, utiliser `/rappel-recurrent 60 Vérifier les dossiers`. Après interruption, un rappel échu est publié et le prochain créneau reste aligné sur la planification initiale.
+
+Pour exporter les notes d'un seul univers vers un nouveau fichier, utiliser `python3 -m jarvis.server.export_memory --database /chemin/prive/memory.sqlite --realm personal notes.json`. Les exports volumineux peuvent dépasser les limites d'un import unique. Fractionner alors le fichier en lots.

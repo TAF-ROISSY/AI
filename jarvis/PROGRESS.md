@@ -17,3 +17,5 @@ Pour reprendre sur AWS, consulter [CLAUDE_AWS.md](CLAUDE_AWS.md). Une recette HT
 Le connecteur serveur TAF OPS se trouve dans `server/taf_ops.py`. Le prochain jalon est de le raccorder aux sessions AWS vérifiées et de vérifier le périmètre métier autorisé en recette. Voir [CLAUDE_AWS.md](CLAUDE_AWS.md).
 
 Missions locales et alertes : `server/missions.py` et commandes dans la recette HTTP. Les opérations externes et la livraison push restent à intégrer. Mémoire : outil d'import documenté dans [INSTALLATION.md](INSTALLATION.md).
+
+Un lot a été codé et committé pour chacun des quinze modules. Voir [MODULES.md](MODULES.md) pour les critères réalisés et le reste à faire. La recette complète locale est passée le 29 novembre 2026.
