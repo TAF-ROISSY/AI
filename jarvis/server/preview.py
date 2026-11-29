@@ -8,13 +8,15 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from uuid import uuid4
 
-from .budget import Budget
+from .budget import Budget, BudgetExceeded
 from .connectors import Connectors, Operation
 from .conversations import Conversations
 from .memory import Memory
 from .mission_commands import handle
 from .missions import Missions
+from .routing import ProviderUnavailable, complete
 
 APP = Path(__file__).resolve().parents[1]
 ASSETS = {
@@ -116,7 +118,27 @@ class Preview(BaseHTTPRequestHandler):
             return
 
         command, _, argument = message.partition(" ")
-        if command == "/noter" and argument.strip():
+        model = "RECETTE LOCALE"
+        if command == "/ia":
+            if not self.server.routes:
+                self.send_json(503, {"detail": "Aucun fournisseur IA configuré en recette"})
+                return
+            provider, _, prompt = argument.strip().partition(" ")
+            if provider not in {"auto", "openai", "anthropic", "gemini"} or not prompt.strip():
+                self.send_json(400, {"detail": "Utiliser /ia FOURNISSEUR TEXTE"})
+                return
+            try:
+                result = complete(self.server.routes, self.server.budget, uuid4().hex, "personal",
+                                  prompt.strip(), provider=None if provider == "auto" else provider, is_test=True)
+            except BudgetExceeded:
+                self.send_json(429, {"detail": "Plafond des tests IA atteint"})
+                return
+            except (ProviderUnavailable, ValueError):
+                self.send_json(502, {"detail": "Fournisseur IA indisponible"})
+                return
+            model = result["model"]
+            reply = result["reply"]
+        elif command == "/noter" and argument.strip():
             saved = self.server.memory.remember("personal", argument, "recette locale")
             reply = "Note enregistrée." if saved else "Cette note existe déjà."
         elif command == "/chercher":
@@ -127,7 +149,7 @@ class Preview(BaseHTTPRequestHandler):
             if reply is None:
                 reply = "Recette locale : /noter TEXTE, /chercher MOT, /rappel MINUTES TEXTE, /missions ou /alertes."
         session = self.server.conversations.record(data.get("session_id"), message, reply)
-        self.send_json(200, {"reply": reply, "speech": reply, "steps": 1, "model": "RECETTE LOCALE",
+        self.send_json(200, {"reply": reply, "speech": reply, "steps": 1, "model": model,
                              "session_id": session})
 
     def do_DELETE(self):
@@ -140,13 +162,14 @@ class Preview(BaseHTTPRequestHandler):
             self.send_json(404, {"detail": "Route inconnue"})
 
 
-def make_server(port, key, database):
+def make_server(port, key, database, *, routes=()):
     if not key:
         raise ValueError("Clé de recette requise")
     memory = Memory(database)
     missions = Missions(database)
     server = ThreadingHTTPServer(("127.0.0.1", port), Preview)
     server.key = key.encode("utf-8")
+    server.routes = tuple(routes)
     server.budget = Budget(database)
     server.conversations = Conversations(database)
     server.memory = memory

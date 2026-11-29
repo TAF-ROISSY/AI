@@ -7,6 +7,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from jarvis.server.preview import make_server
+from jarvis.server.routing import Route
 
 
 class PreviewTest(unittest.TestCase):
@@ -15,7 +16,9 @@ class PreviewTest(unittest.TestCase):
             database = Path(directory) / "memory.sqlite"
 
             def run(action):
-                with make_server(0, "test-key", database) as server:
+                fake = Route("openai", "test-model", frozenset({"personal"}), 50,
+                             lambda _, prompt: (prompt.upper(), 25))
+                with make_server(0, "test-key", database, routes=[fake]) as server:
                     thread = threading.Thread(target=server.serve_forever)
                     thread.start()
                     try:
@@ -48,6 +51,9 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(result["reply"], "Note enregistrée.")
                 result = json.loads(request(base, "/api/v1/chat", "/rappel 0 Rappel de recette"))
                 self.assertIn("Rappel planifié.", result["reply"])
+                answer = json.loads(request(base, "/api/v1/chat", "/ia openai bonjour"))
+                self.assertEqual((answer["model"], answer["reply"]), ("test-model", "BONJOUR"))
+                self.assertEqual(json.loads(request(base, "/api/v1/budget"))["test_remaining_cents"], 175)
 
             def read(base):
                 result = json.loads(request(base, "/api/v1/chat", "/chercher claude"))
