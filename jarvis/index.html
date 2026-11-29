@@ -1540,9 +1540,48 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     status.textContent = "Chargement des appareils…";
     try {
       const {items} = await api("/api/v1/devices");
-      for (const line of deviceLabels(items)) {
+      for (const item of items.slice(0, 25)) {
+        const [line] = deviceLabels([item]);
+        if (!line) continue;
         const row = document.createElement("li");
-        row.textContent = line;
+        const info = document.createElement("p");
+        info.textContent = line;
+        row.append(info);
+        if (item.active && typeof item.id === "string" && /^[0-9a-f]{32}$/.test(item.id)) {
+          const diagnose = document.createElement("button");
+          diagnose.className = "btn";
+          diagnose.type = "button";
+          diagnose.textContent = "Demander un diagnostic";
+          let requested = null;
+          diagnose.onclick = async () => {
+            diagnose.disabled = true;
+            try {
+              if (!requested) {
+                const result = await api("/api/v1/diagnostics", {
+                  method: "POST", body: {device_id: item.id}, withConnectors: false
+                });
+                if (typeof result.id !== "string" || !/^[0-9a-f]{32}$/.test(result.id)) throw new Error();
+                requested = result.id;
+              }
+              const data = await api(`/api/v1/diagnostics/${encodeURIComponent(requested)}`, {withConnectors: false});
+              if (data.state === "done") {
+                info.textContent = [line, data.result.system, data.result.architecture].join(" · ");
+                requested = null;
+              } else if (data.state === "expired") {
+                status.textContent = "La demande a expiré.";
+                requested = null;
+              } else {
+                status.textContent = "Diagnostic en attente de l’agent.";
+              }
+            } catch {
+              status.textContent = "Diagnostic indisponible.";
+            } finally {
+              diagnose.textContent = requested ? "Vérifier le diagnostic" : "Demander un diagnostic";
+              diagnose.disabled = false;
+            }
+          };
+          row.append(diagnose);
+        }
         list.append(row);
       }
       status.textContent = list.children.length ? "" : "Aucun appareil enregistré.";

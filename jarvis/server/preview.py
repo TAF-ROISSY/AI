@@ -88,6 +88,12 @@ class Preview(BaseHTTPRequestHandler):
             if self.authorized():
                 self.send_json(200, {"public_key": self.server.push_public_key})
             return
+        if self.path.startswith("/api/v1/diagnostics/"):
+            if self.authorized():
+                identity = self.path.removeprefix("/api/v1/diagnostics/")
+                result = self.server.devices.diagnostic(PREVIEW_OWNER, identity, int(time.time()))
+                self.send_json(200, result) if result is not None else self.send_json(404, {"detail": "Diagnostic introuvable"})
+            return
         if self.path == "/api/v1/devices":
             if self.authorized():
                 self.send_json(200, {"items": self.server.devices.statuses(PREVIEW_OWNER, int(time.time()))})
@@ -153,6 +159,24 @@ class Preview(BaseHTTPRequestHandler):
             else:
                 self.send_json(401, {"detail": "Session introuvable"})
             return
+        if self.path in {"/api/v1/devices/claim-diagnostic", "/api/v1/devices/complete-diagnostic"}:
+            credential = self.headers.get("X-Jarvis-Device", "")
+            now = int(time.time())
+            try:
+                if self.path.endswith("/claim-diagnostic"):
+                    job = self.server.devices.claim_diagnostic(credential, now)
+                    self.send_json(200, {"job": job})
+                else:
+                    data = self.read_object()
+                    if not isinstance(data.get("job_id"), str):
+                        raise ValueError("Demande invalide")
+                    self.server.devices.complete_diagnostic(credential, data["job_id"], data.get("status"), now)
+                    self.send_json(200, {"ok": True})
+            except PermissionError:
+                self.send_json(403, {"detail": "Appareil ou demande non autorisés"})
+            except ValueError:
+                self.send_json(400, {"detail": "Diagnostic invalide"})
+            return
         if self.path == "/api/v1/devices/report":
             try:
                 credential = self.headers.get("X-Jarvis-Device", "")
@@ -166,6 +190,19 @@ class Preview(BaseHTTPRequestHandler):
                 self.send_json(200, {"device_id": identity})
             return
         if not self.authorized():
+            return
+        if self.path == "/api/v1/diagnostics":
+            try:
+                data = self.read_object()
+                if not isinstance(data.get("device_id"), str):
+                    raise ValueError("Appareil invalide")
+                identity = self.server.devices.request_diagnostic(PREVIEW_OWNER, data["device_id"], int(time.time()))
+            except PermissionError:
+                self.send_json(403, {"detail": "Appareil indisponible"})
+            except ValueError:
+                self.send_json(400, {"detail": "Appareil invalide"})
+            else:
+                self.send_json(201, {"id": identity})
             return
         if self.path in {"/api/v1/push/subscribe", "/api/v1/push/unsubscribe"}:
             if self.server.push is None:

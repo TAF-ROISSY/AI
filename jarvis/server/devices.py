@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import json
 import re
 import secrets
 import sqlite3
@@ -29,12 +30,84 @@ class Devices:
                 )
             """)
 
-    def report(self, credential, now, status):
-        identity = self.require(credential, now)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS device_job (
+                    id TEXT PRIMARY KEY, device_id TEXT NOT NULL, expires INTEGER NOT NULL,
+                    state TEXT NOT NULL, result TEXT
+                )
+            """)
+
+    def request_diagnostic(self, claims, device, now):
+        self.owner.require(claims)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("""
+                SELECT id FROM device WHERE id=? AND revoked=0 AND expires>?
+                    AND (SELECT stopped FROM device_control WHERE id=1)=0
+            """, (device, now)).fetchone()
+            if not row:
+                raise PermissionError("Appareil indisponible")
+            existing = db.execute("""
+                SELECT id FROM device_job WHERE device_id=? AND expires>? AND state IN ('pending','running')
+                ORDER BY rowid DESC LIMIT 1
+            """, (device, now)).fetchone()
+            if existing:
+                return existing[0]
+            identity = secrets.token_hex(16)
+            db.execute("INSERT INTO device_job VALUES (?,?,?,'pending',NULL)", (identity, device, now + 300))
+            return identity
+
+    def claim_diagnostic(self, credential, now):
+        device = self.require(credential, now)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            pending = db.execute("""
+                SELECT job.id FROM device_job AS job JOIN device ON device.id=job.device_id
+                WHERE job.device_id=? AND job.expires>? AND job.state='pending'
+                  AND device.revoked=0 AND device.expires>?
+                  AND (SELECT stopped FROM device_control WHERE id=1)=0
+                ORDER BY job.rowid LIMIT 1
+            """, (device, now, now)).fetchone()
+            if not pending:
+                return None
+            identity = pending[0]
+            db.execute("UPDATE device_job SET state='running' WHERE id=?", (identity,))
+        return {"id": identity, "operation": "system_info"}
+
+    @staticmethod
+    def validate_status(status):
         if (not isinstance(status, dict) or set(status) != {"system", "architecture"}
                 or any(not isinstance(value, str) or not 1 <= len(value) <= 40
                        for value in status.values())):
             raise ValueError("Diagnostic invalide")
+
+    def complete_diagnostic(self, credential, identity, status, now):
+        device = self.require(credential, now)
+        self.validate_status(status)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            result = db.execute("""
+                UPDATE device_job SET state='done',result=?
+                WHERE id=? AND device_id=? AND expires>? AND state='running'
+                  AND EXISTS(SELECT 1 FROM device WHERE id=? AND revoked=0 AND expires>?)
+                  AND (SELECT stopped FROM device_control WHERE id=1)=0
+            """, (json.dumps(status), identity, device, now, device, now))
+            if result.rowcount != 1:
+                raise PermissionError("Demande de diagnostic indisponible")
+
+    def diagnostic(self, claims, identity, now):
+        self.owner.require(claims)
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute("SELECT state,result,expires FROM device_job WHERE id=?", (identity,)).fetchone()
+        if not row:
+            return None
+        state, result, expires = row
+        if state != "done" and expires <= now:
+            state = "expired"
+        return {"state": state, "result": json.loads(result) if result is not None else None}
+
+    def report(self, credential, now, status):
+        identity = self.require(credential, now)
+        self.validate_status(status)
         with closing(sqlite3.connect(self.path)) as db, db:
             cursor = db.execute("""
                 INSERT INTO device_status(id,system,architecture,seen_at)

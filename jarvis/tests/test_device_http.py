@@ -44,6 +44,20 @@ class DeviceHttpTest(unittest.TestCase):
                     self.assertTrue(record["active"])
                     self.assertNotIn(credential, json.dumps(record))
 
+                    diagnostics = base.removesuffix("/devices") + "/diagnostics"
+                    headers = {"X-Jarvis-Key": "owner-key", "Content-Type": "application/json"}
+                    with urlopen(Request(diagnostics, headers=headers, data=json.dumps({"device_id": record["id"]}).encode()),
+                                 timeout=2) as reply:
+                        job_id = json.load(reply)["id"]
+                    work = command.copy()
+                    work[3] = "work-once"
+                    done = subprocess.run(work, env=env, capture_output=True, text=True, timeout=5, check=True)
+                    self.assertEqual(json.loads(done.stdout), {"processed": True, "job_id": job_id})
+                    with urlopen(Request(diagnostics + "/" + job_id, headers=headers), timeout=2) as reply:
+                        self.assertEqual(json.load(reply)["result"]["system"], platform.system())
+                    idle = subprocess.run(work, env=env, capture_output=True, text=True, timeout=5, check=True)
+                    self.assertEqual(json.loads(idle.stdout), {"processed": False})
+
                     self.assertTrue(owner_request("/stop", {})["stopped"])
                     refused = subprocess.run(command, env=env, capture_output=True, text=True, timeout=5)
                     self.assertNotEqual(refused.returncode, 0)

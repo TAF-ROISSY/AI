@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -37,9 +38,13 @@ def run(argv, output=sys.stdout, journal=sys.stderr):
     address = report.add_mutually_exclusive_group()
     address.add_argument("--port", type=int, default=8765)
     address.add_argument("--server")
+    once = commands.add_parser("work-once")
+    target = once.add_mutually_exclusive_group()
+    target.add_argument("--port", type=int, default=8765)
+    target.add_argument("--server")
     args = parser.parse_args(argv)
 
-    if args.command == "report":
+    if args.command in {"report", "work-once"}:
         token = os.environ.get("JARVIS_DEVICE_TOKEN")
         if not token or not token.isascii() or not token.isprintable():
             parser.error("Jeton de l’appareil valide requis")
@@ -47,14 +52,29 @@ def run(argv, output=sys.stdout, journal=sys.stderr):
             endpoint = report_url(args.port, args.server)
         except ValueError as error:
             parser.error(str(error))
-        status = LocalAgent.system_info({})
-        request = Request(endpoint,
-                          data=json.dumps(status).encode(),
-                          headers={"Content-Type": "application/json", "X-Jarvis-Device": token})
+        opener = build_opener(ProxyHandler({}), RejectRedirects())
+
+        def submit(url, status):
+            request = Request(url, data=json.dumps(status).encode(),
+                              headers={"Content-Type": "application/json", "X-Jarvis-Device": token})
+            with opener.open(request, timeout=5) as response:
+                return json.loads(response.read(4096))
+
         try:
-            with build_opener(ProxyHandler({}), RejectRedirects()).open(request, timeout=5) as response:
-                result = json.loads(response.read(4096))
-        except (OSError, ValueError):
+            if args.command == "report":
+                result = submit(endpoint, LocalAgent.system_info({}))
+            else:
+                base = endpoint.removesuffix("report")
+                job = submit(base + "claim-diagnostic", {}).get("job")
+                if job is None:
+                    result = {"processed": False}
+                elif (not isinstance(job, dict) or job.get("operation") != "system_info"
+                      or not isinstance(job.get("id"), str) or not re.fullmatch(r"[0-9a-f]{32}", job["id"])):
+                    raise ValueError("Opération d’agent non autorisée")
+                else:
+                    submit(base + "complete-diagnostic", {"job_id": job["id"], "status": LocalAgent.system_info({})})
+                    result = {"processed": True, "job_id": job["id"]}
+        except (OSError, ValueError, AttributeError):
             parser.error("Diagnostic refusé ou serveur indisponible")
         json.dump(result, output)
         output.write("\n")
