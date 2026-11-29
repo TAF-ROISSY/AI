@@ -17,6 +17,7 @@ from .budget import Budget, BudgetExceeded
 from .connectors import Connectors, Operation
 from .conversations import Conversations
 from .devices import Devices
+from .executive import Executive, configured_executive, draft_reply
 from .memory import Memory
 from .mission_commands import handle
 from .missions import Missions
@@ -280,6 +281,14 @@ class Preview(BaseHTTPRequestHandler):
                 return
             model = result["model"]
             reply = result["reply"]
+        elif command == "/briefing":
+            reply = self.server.executive.briefing(PREVIEW_OWNER, datetime.now(timezone.utc))
+        elif command == "/brouillon":
+            try:
+                reply = draft_reply(argument)
+            except ValueError as error:
+                self.send_json(400, {"detail": str(error)})
+                return
         elif command == "/noter" and argument.strip():
             saved = self.server.memory.remember("personal", argument, "recette locale")
             reply = "Note enregistrée." if saved else "Cette note existe déjà."
@@ -318,7 +327,7 @@ class Preview(BaseHTTPRequestHandler):
             self.send_json(404, {"detail": "Route inconnue"})
 
 
-def make_server(port, key, database, *, routes=(), push=None, push_public_key=None):
+def make_server(port, key, database, *, routes=(), push=None, push_public_key=None, executive=None):
     if not key:
         raise ValueError("Clé de recette requise")
     memory = Memory(database)
@@ -326,6 +335,7 @@ def make_server(port, key, database, *, routes=(), push=None, push_public_key=No
     server = ThreadingHTTPServer(("127.0.0.1", port), Preview)
     server.key = key.encode("utf-8")
     server.routes = tuple(routes)
+    server.executive = executive if executive is not None else Executive()
     server.push = push
     server.push_public_key = push_public_key if push is not None else None
     server.budget = Budget(database)
@@ -353,13 +363,15 @@ def main():
     if not key:
         parser.error("Définir JARVIS_PREVIEW_KEY avant le démarrage")
     try:
+        owner = Owner(PREVIEW_OWNER["iss"], PREVIEW_OWNER["sub"])
         routes = configured_routes(os.environ)
-        push, public_key = configured_push(args.database, Owner(PREVIEW_OWNER["iss"], PREVIEW_OWNER["sub"]), os.environ)
+        executive = configured_executive(owner, os.environ)
+        push, public_key = configured_push(args.database, owner, os.environ)
     except ImportError:
         parser.error("Le transport Web Push nécessite les dépendances optionnelles")
     except ValueError as error:
         parser.error(str(error))
-    with make_server(args.port, key, args.database, routes=routes, push=push, push_public_key=public_key) as server:
+    with make_server(args.port, key, args.database, routes=routes, push=push, push_public_key=public_key, executive=executive) as server:
         print(f"http://127.0.0.1:{server.server_port}/jarvis/", flush=True)
         server.service_actions = lambda: server.missions.tick(int(time.time()))
         shutdown = threading.Event()
