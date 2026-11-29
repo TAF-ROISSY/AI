@@ -131,3 +131,13 @@ Avancement du lot : **40 % (2/5)**. Les filtres et décisions sont testés local
 - Restant : audit des routes réelles et tests d'isolation sur l'hôte privé.
 
 Avancement du lot : **40 % (2/5)**. Le contrôle suppose des attributs de session déjà vérifiés.
+
+## JAR-014 · Administration et budget
+
+- Réalisé : réserve atomique, déduplication et plafonds de 20 € par mois et 2 € cumulés pour les essais.
+- Réalisé : suivi des montants réservés et comptabilisés.
+- Réalisé : lecture des plafonds et du solde depuis l'API de recette.
+- Restant : tableau complet, coûts détaillés par modèle, mission et connecteur, alertes budgétaires.
+- Restant : couverture de tous les appels réels et supervision de l'hôte.
+
+Avancement du lot : **60 % (3/5)**. Aucun appel payant utilisé pour la recette.

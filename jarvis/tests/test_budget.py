@@ -36,3 +36,13 @@ class BudgetTest(unittest.TestCase):
         self.assertFalse(self.budget.settle("first", 2_001))
         with self.assertRaises(BudgetExceeded):
             self.budget.reserve("second", 1)
+
+    def test_overview_distinguishes_pending_cost_and_remaining_amounts(self):
+        self.budget.reserve("waiting", 100, is_test=True)
+        self.budget.reserve("done", 50)
+        self.budget.settle("done", 25)
+        status = self.budget.overview()
+        self.assertEqual(status["monthly_committed_cents"], 125)
+        self.assertEqual(status["monthly_pending_cents"], 100)
+        self.assertEqual(status["monthly_remaining_cents"], 1875)
+        self.assertEqual(status["test_remaining_cents"], 100)

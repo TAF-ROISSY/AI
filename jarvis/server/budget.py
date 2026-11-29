@@ -64,6 +64,24 @@ class Budget:
                        (request_id, month, int(is_test), maximum))
         return True
 
+    def overview(self):
+        month = datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m")
+        with self._connect() as db:
+            monthly, testing, pending = db.execute("""
+                SELECT
+                    COALESCE(SUM(CASE WHEN month = ? THEN COALESCE(charged, reserved) END), 0),
+                    COALESCE(SUM(CASE WHEN is_test = 1 THEN COALESCE(charged, reserved) END), 0),
+                    COALESCE(SUM(CASE WHEN month = ? AND charged IS NULL THEN reserved END), 0)
+                FROM ai_usage
+            """, (month, month)).fetchone()
+        return {
+            "month": month, "currency": "EUR", "monthly_limit_cents": self.MONTHLY_LIMIT,
+            "test_limit_cents": self.TEST_LIMIT, "monthly_committed_cents": monthly,
+            "test_committed_cents": testing, "monthly_pending_cents": pending,
+            "monthly_remaining_cents": max(0, self.MONTHLY_LIMIT - monthly),
+            "test_remaining_cents": max(0, self.TEST_LIMIT - testing),
+        }
+
     def settle(self, request_id, charged):
         """Comptabiliser le coût confirmé. Un résultat incertain reste réservé."""
         if type(charged) is not int or charged < 0:

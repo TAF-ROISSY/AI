@@ -10,6 +10,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .budget import Budget
 from .connectors import Connectors, Operation
 from .memory import Memory
 from .mission_commands import handle
@@ -47,6 +48,10 @@ class Preview(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             self.send_json(200, {"version": "recette-locale", "connectors": {}})
+            return
+        if self.path == "/api/v1/budget":
+            if self.authorized():
+                self.send_json(200, self.server.budget.overview())
             return
         if self.path == "/api/v1/alerts":
             if self.authorized():
@@ -131,6 +136,7 @@ def make_server(port, key, database):
     missions = Missions(database)
     server = ThreadingHTTPServer(("127.0.0.1", port), Preview)
     server.key = key.encode("utf-8")
+    server.budget = Budget(database)
     server.memory = memory
     server.missions = missions
     server.connectors = Connectors(
