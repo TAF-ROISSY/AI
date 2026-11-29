@@ -53,6 +53,10 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(result["reply"], "Point Claude")
                 result = json.loads(request(base, "/api/v1/chat", "/alertes"))
                 self.assertIn("Rappel de recette", result["reply"])
+                inbox = json.loads(request(base, "/api/v1/alerts"))["items"]
+                self.assertEqual([item["detail"] for item in inbox], ["Rappel de recette"])
+                request(base, "/api/v1/chat", "/alerte-lue " + inbox[0]["id"])
+                self.assertEqual(json.loads(request(base, "/api/v1/alerts"))["items"], [])
 
             run(write)
             run(read)

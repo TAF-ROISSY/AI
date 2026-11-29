@@ -101,3 +101,13 @@ Avancement du lot : **40 % (2/5)**.
 - Restant : intégration authentifiée sur le serveur privé et essais réels.
 
 Avancement du lot : **40 % (2/5)**. Un test HTTP couvre le catalogue et la lecture des missions.
+
+## JAR-011 · Alertes
+
+- Réalisé : fil des rappels non lus persistant et accusé de lecture.
+- Réalisé : règles contextuelles par priorité, nuit et conduite.
+- Réalisé : accès HTTP protégé au même état des alertes dans la recette.
+- Restant : notifications push, livraison vocale et notifications sur les appareils.
+- Restant : déduplication des événements externes et essai de synchronisation sur plusieurs appareils.
+
+Avancement du lot : **60 % (3/5)**. Le test HTTP couvre le passage de non lu à lu.

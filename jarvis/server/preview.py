@@ -48,6 +48,11 @@ class Preview(BaseHTTPRequestHandler):
         if self.path == "/health":
             self.send_json(200, {"version": "recette-locale", "connectors": {}})
             return
+        if self.path == "/api/v1/alerts":
+            if self.authorized():
+                self.server.missions.tick(int(time.time()))
+                self.send_json(200, {"items": self.server.missions.list(inbox=True)})
+            return
         if self.path == "/api/v1/connectors":
             if self.authorized():
                 self.send_json(200, {"operations": self.server.connectors.available({"missions:read"})})
