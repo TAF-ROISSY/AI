@@ -1,4 +1,4 @@
-<title>Prix de revient 3D</title>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Prix de revient 3D</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f3f4f6">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -280,6 +280,11 @@ td input[type=number]{width:74px}
   .dock-result small{font-size:9px}
 }
 
+/* Navigation iPhone */
+@media(max-width:720px){
+ body:not([data-tab]) #ticket,body:not([data-tab]) #historique,body[data-tab="saisie"] #ticket,body[data-tab="saisie"] #historique,body[data-tab="ticket"] #saisie,body[data-tab="ticket"] #historique,body[data-tab="historique"] #saisie,body[data-tab="historique"] #ticket{display:none!important}
+ .dock-link[aria-current="page"]{color:#ed6d42;font-weight:700}.dock-link[aria-current="page"] span{color:#ed6d42}
+}
 /* Refonte mobile */
 @media(max-width:720px){
 :root{--bg:#f2f3f8;--panel:#fff;--ink:#19233d;--muted:#71809a;--line:#e8ebf2;--accent:#ed6d42;--accent-ink:#fff;--soft:#fff0e9}
@@ -298,7 +303,7 @@ input,select{background:#f4f6fa;border:1px solid #e8ecf3;color:#19233d;border-ra
 .hist-head h2{color:#19233d}.kpi{border:0;box-shadow:0 5px 18px #1a294b0b}.mobile-dock{background:rgba(255,255,255,.95);border-radius:22px 22px 0 0}.dock-result{background:#ed6d42;color:white}.dock-link{color:#667691}.dock-link span{color:#334963}
 button.primary{background:#ed6d42;color:#fff;border-color:#ed6d42}
 }
-</style>
+</style></head><body>
 
 <div class="wrap">
   <header class="top">
@@ -310,7 +315,7 @@ button.primary{background:#ed6d42;color:#fff;border-color:#ed6d42}
   </header>
 
   <div class="layout">
-    <div class="stack">
+    <div class="stack" id="saisie">
 
       <!-- Import -->
       <section class="card">
@@ -460,13 +465,13 @@ button.primary{background:#ed6d42;color:#fff;border-color:#ed6d42}
   </section>
 
   <nav class="mobile-dock" aria-label="Navigation du calculateur">
-    <button class="dock-link" type="button" data-scroll="projet"><span>⌂</span>Calcul</button>
+    <button class="dock-link" type="button" data-tab="saisie"><span>⌂</span>Calcul</button>
     <button class="dock-result" type="button" id="mobileResult" aria-label="Afficher le détail du coût">
       <span class="dock-label">Coût estimé</span><strong id="mobileUnit">0,00 €</strong><small id="mobileVente">Conseil<br>0,00 €</small>
     </button>
-    <button class="dock-link" type="button" data-scroll="historique"><span>▤</span>Historique</button>
+    <button class="dock-link" type="button" data-tab="historique"><span>▤</span>Historique</button>
   </nav>
-  <span class="badge">v1.6 iPhone</span>
+  <span class="badge">v2.0 iPhone</span>
   <p class="foot">Prix filaments et imprimantes : valeurs indicatives Bambu Lab Europe, à vérifier sur la boutique au moment de la commande. Vos réglages, l'historique et les achats sont mémorisés dans ce navigateur : utilisez « Sauvegarder » de temps en temps pour en garder une copie. Le fichier importé est lu sur votre appareil, il n'est envoyé nulle part.</p>
 </div>
 
@@ -475,13 +480,13 @@ button.primary{background:#ed6d42;color:#fff;border-color:#ed6d42}
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(() => {}));
 }
-document.querySelectorAll(".dock-link").forEach(button => button.addEventListener("click", () => {
-  const target=document.getElementById(button.dataset.scroll);
-  if(target) target.scrollIntoView({behavior:"smooth",block:"start"});
-}));
-document.getElementById("mobileResult")?.addEventListener("click", () => {
-  document.getElementById("ticket")?.scrollIntoView({behavior:"smooth",block:"start"});
-});
+function showMobileTab(tab) {
+  document.body.dataset.tab=tab;
+  document.querySelectorAll(".dock-link").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===tab?"page":"false"));
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+document.querySelectorAll(".dock-link").forEach(button=>button.addEventListener("click",()=>showMobileTab(button.dataset.tab)));
+document.getElementById("mobileResult")?.addEventListener("click",()=>showMobileTab("ticket"));
 </script>
 <script>
 (function(){
@@ -871,3 +876,5 @@ $("hImport").addEventListener("change",async e=>{
 calc(); renderHist();
 })();
 </script>
+
+</body></html>
