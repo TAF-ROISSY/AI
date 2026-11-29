@@ -5,10 +5,12 @@ import hmac
 import json
 import os
 import secrets
+import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .connectors import Connectors, Operation
 from .memory import Memory
 from .mission_commands import handle
 from .missions import Missions
@@ -46,6 +48,10 @@ class Preview(BaseHTTPRequestHandler):
         if self.path == "/health":
             self.send_json(200, {"version": "recette-locale", "connectors": {}})
             return
+        if self.path == "/api/v1/connectors":
+            if self.authorized():
+                self.send_json(200, {"operations": self.server.connectors.available({"missions:read"})})
+            return
         if self.path == "/api/v1/actions":
             if self.authorized():
                 self.send_json(200, [])
@@ -64,6 +70,15 @@ class Preview(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self.authorized():
+            return
+        if self.path == "/api/v1/connectors/missions.list":
+            try:
+                items = self.server.connectors.invoke("missions.list", {}, actor="preview",
+                                                      permissions={"missions:read"})
+            except OSError:
+                self.send_json(503, {"detail": "Journal local indisponible"})
+            else:
+                self.send_json(200, {"items": items})
             return
         if self.path == "/api/v1/claude/check":
             self.send_json(200, {"ok": False, "detail": "Fournisseur absent en recette locale"})
@@ -113,6 +128,11 @@ def make_server(port, key, database):
     server.key = key.encode("utf-8")
     server.memory = memory
     server.missions = missions
+    server.connectors = Connectors(
+        {"missions.list": Operation("missions:read", lambda _: missions.list())},
+        lambda actor, name, event: print(json.dumps({"actor": actor, "operation": name, "event": event}),
+                                          file=sys.stderr, flush=True),
+    )
     return server
 
 

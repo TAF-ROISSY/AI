@@ -91,3 +91,13 @@ Avancement du lot : **20 % (1/5)**. L'agrégateur est testé sur un jeu fictif.
 - Restant : essais sur Windows et sur le réseau de recette.
 
 Avancement du lot : **40 % (2/5)**.
+
+## JAR-010 · Connecteurs
+
+- Réalisé : registre avec permissions par opération et audit.
+- Réalisé : catalogue et lecture des missions à travers le transport REST de recette.
+- Restant : transport MCP.
+- Restant : configuration et révocation par connecteur, OAuth et transports complémentaires.
+- Restant : intégration authentifiée sur le serveur privé et essais réels.
+
+Avancement du lot : **40 % (2/5)**. Un test HTTP couvre le catalogue et la lecture des missions.

@@ -15,6 +15,10 @@ class Connectors:
         self._operations = dict(operations)
         self._audit = audit
 
+    def available(self, permissions):
+        return sorted(name for name, operation in self._operations.items()
+                      if operation.permission in permissions)
+
     def invoke(self, name, payload, *, actor, permissions):
         operation = self._operations.get(name)
         if operation is None or operation.permission not in permissions:

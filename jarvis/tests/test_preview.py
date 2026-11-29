@@ -34,6 +34,9 @@ class PreviewTest(unittest.TestCase):
                 self.assertIn(b'id="reactor"', request(base, "/jarvis/"))
                 self.assertEqual(json.loads(request(base, "/health"))["version"], "recette-locale")
                 self.assertEqual(json.loads(request(base, "/api/v1/actions")), [])
+                self.assertEqual(json.loads(request(base, "/api/v1/connectors")), {"operations": ["missions.list"]})
+                result = json.loads(request(base, "/api/v1/connectors/missions.list", ""))
+                self.assertEqual(result["items"], [])
                 with self.assertRaises(HTTPError) as rejected:
                     request(base, "/api/v1/chat", "/noter Refusée", key="bad")
                 self.assertEqual(rejected.exception.code, 401)
