@@ -1,5 +1,7 @@
 """File persistante de missions locales. Les actions externes exigent un autre moteur."""
 
+import hashlib
+import json
 import sqlite3
 from contextlib import closing
 from uuid import uuid4
@@ -57,6 +59,21 @@ class Missions:
                     db.execute("INSERT INTO mission VALUES (?, ?, ?, ?, 'scheduled', NULL, NULL, ?)",
                                (uuid4().hex, detail, next_due, priority, repeat))
         return len(due)
+
+    def ingest_alert(self, source, event_id, detail, now, priority=2):
+        if not all(isinstance(value, str) and 1 <= len(value.strip()) <= 200
+                   for value in (source, event_id)):
+            raise ValueError("Source ou référence d’alerte invalide")
+        if (not isinstance(detail, str) or not 1 <= len(detail.strip()) <= 500
+                or type(now) is not int or type(priority) is not int or not 0 <= priority <= 4):
+            raise ValueError("Alerte invalide")
+        key = "external-" + hashlib.sha256(json.dumps([source, event_id]).encode()).hexdigest()
+        with closing(sqlite3.connect(self.path)) as db, db:
+            result = db.execute("""
+                INSERT INTO mission (id, detail, due, priority, state, finished)
+                VALUES (?, ?, ?, ?, 'done', ?) ON CONFLICT (id) DO NOTHING
+            """, (key, detail.strip(), now, priority, now))
+            return key, result.rowcount == 1
 
     def list(self, *, inbox=False):
         with closing(sqlite3.connect(self.path)) as db:

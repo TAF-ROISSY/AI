@@ -39,3 +39,10 @@ class MissionsTest(unittest.TestCase):
         self.assertEqual(restarted.tick(245), 0)
         self.assertEqual(restarted.list()[0]["due"], 280)
         self.assertEqual(len(restarted.list(inbox=True)), 1)
+
+    def test_external_alert_dedup_preserves_read_receipt(self):
+        first, inserted = self.store.ingest_alert("test", "event-1", "Alerte", 100)
+        self.assertTrue(inserted)
+        self.assertTrue(self.store.mark_read(first, 101))
+        self.assertEqual(Missions(self.path).ingest_alert("test", "event-1", "Alerte", 105), (first, False))
+        self.assertEqual(self.store.list(inbox=True), [])
