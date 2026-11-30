@@ -269,3 +269,5 @@ Grille mise à jour : **45 critères sur 75**, soit **60 %**.
 **Surveillance périodique JAR-014.** Le diagnostic peut publier ses transitions dans le fil privé et conserve l’état entre deux exécutions. Le guide de reprise décrit son déclenchement par un superviseur externe au service HTTP. Ce déclenchement reste à activer et à valider sur l’hôte permanent, et le rapprochement reste à éprouver sur les relevés réels.
 
 **Installation de la surveillance JAR-014.** Les unités systemd livrées planifient le diagnostic indépendamment du processus HTTP et conservent le rapport dans le journal système. Le guide de reprise indique les valeurs à adapter et la séquence de validation. L’installation sur l’hôte permanent reste à faire.
+
+**JAR-015 · Exercice de retour arrière automatisé.** La recette Linux vérifie une vraie archive Git et une sauvegarde SQLite créée pendant que le serveur répond. Elle relance le code restauré dans un processus distinct et vérifie l’isolement des données par HTTP. La préproduction privée, la restauration à partir de la révision précédemment déployée et la validation propriétaire restent ouvertes. La grille reste à 45 sur 75.

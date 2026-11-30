@@ -52,3 +52,5 @@ Rapprochement des coûts — 103 tests locaux réussis (18 JavaScript et 85 Pyth
 Diagnostic hôte — 105 tests locaux réussis (18 JavaScript et 87 Python). Le test démarre un vrai serveur HTTP de recette et vérifie sa santé, la base créée et le volume. Un deuxième test exécute la commande sur un dossier temporaire et vérifie le code d’échec en cas de base absente et de seuil disque impossible, sans créer de fichier SQLite. Aucun service AWS utilisé.
 
 Surveillance périodique — 106 tests locaux réussis (18 JavaScript et 88 Python). Cinq processus distincts simulent un état sain, deux échecs identiques et deux rétablissements identiques. Le fil conserve une alerte d’échec et une alerte de rétablissement. Aucun service AWS utilisé.
+
+Retour arrière automatisé — exercice réussi en local sur une archive Git réelle. Après sauvegarde, une note ajoutée à la source reste absente de la restauration. Le serveur restauré peut écrire dans sa propre copie, sans modifier la source ni la sauvegarde. Tous les échanges utilisent SQLite et HTTP sur la boucle locale avec des données fictives.
