@@ -229,6 +229,19 @@ class Preview(BaseHTTPRequestHandler):
             else:
                 self.send_json(200, {"ok": True})
             return
+        if self.path == "/api/v1/devices/revoke":
+            try:
+                identity = self.read_object().get("device_id")
+                if not isinstance(identity, str) or len(identity) != 32 or any(
+                    char not in "0123456789abcdef" for char in identity
+                ):
+                    raise ValueError()
+            except ValueError:
+                self.send_json(400, {"detail": "Identifiant d’appareil invalide"})
+            else:
+                changed = self.server.devices.revoke(PREVIEW_OWNER, identity)
+                self.send_json(200, {"revoked": changed})
+            return
         if self.path in {"/api/v1/devices/enroll", "/api/v1/devices/stop", "/api/v1/devices/resume"}:
             operation = self.path.rsplit("/", 1)[1]
             if operation == "enroll":

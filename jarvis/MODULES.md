@@ -279,3 +279,5 @@ Grille mise à jour : **45 critères sur 75**, soit **60 %**.
 Le fil d’alertes ouvert se rafraîchit également au retour de la connexion ou de l’onglet et toutes les quinze secondes en premier plan. La mise à jour conserve le contrôle de lecture pendant son utilisation. La recette Chrome vérifie l’arrivée d’une alerte ajoutée via une autre requête HTTP.
 
 Après sélection d’un fil serveur, son historique ouvert dans le centre de commande se rafraîchit lui aussi en premier plan. Une réponse arrivée après un changement de conversation n’est pas appliquée au nouveau fil. Le test Chrome ajoute un tour au même fil par une deuxième requête HTTP et vérifie que l’historique le retrouve.
+
+**JAR-002 et JAR-009 · Révocation individuelle.** Le propriétaire peut retirer un agent depuis le centre de commande. La recette HTTP refuse une révocation sans autorisation, bloque ensuite le jeton de l’agent ciblé et laisse fonctionner le deuxième agent jusqu’à l’arrêt d’urgence. Le transport distant et la validation sur les appareils réels restent ouverts.

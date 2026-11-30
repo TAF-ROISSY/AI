@@ -58,8 +58,21 @@ class DeviceHttpTest(unittest.TestCase):
                     idle = subprocess.run(work, env=env, capture_output=True, text=True, timeout=5, check=True)
                     self.assertEqual(json.loads(idle.stdout), {"processed": False})
 
+                    other = owner_request("/enroll", {"label": "Autre appareil"})["credential"]
+                    body = {"device_id": record["id"]}
+                    with self.assertRaises(HTTPError) as denied_revoke:
+                        owner_request("/revoke", body, key="wrong")
+                    self.assertEqual(denied_revoke.exception.code, 401)
+                    self.assertTrue(owner_request("/revoke", body)["revoked"])
+                    self.assertFalse(owner_request("/revoke", body)["revoked"])
+                    self.assertFalse({row["id"]: row["active"] for row in owner_request()["items"]}[record["id"]])
+                    rejected = subprocess.run(command, env=env, capture_output=True, timeout=5)
+                    self.assertNotEqual(rejected.returncode, 0)
+                    subprocess.run(command, env={**env, "JARVIS_DEVICE_TOKEN": other},
+                                   capture_output=True, timeout=5, check=True)
+
                     self.assertTrue(owner_request("/stop", {})["stopped"])
-                    refused = subprocess.run(command, env=env, capture_output=True, text=True, timeout=5)
+                    refused = subprocess.run(command, env={**env, "JARVIS_DEVICE_TOKEN": other}, capture_output=True, text=True, timeout=5)
                     self.assertNotEqual(refused.returncode, 0)
                     self.assertFalse(owner_request()["items"][0]["active"])
                     self.assertNotIn(credential, refused.stderr)

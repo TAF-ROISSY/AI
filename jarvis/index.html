@@ -1752,7 +1752,29 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
               diagnose.disabled = false;
             }
           };
-          row.append(diagnose);
+          const revoke = document.createElement("button");
+          revoke.className = "btn";
+          revoke.type = "button";
+          revoke.textContent = "Révoquer l’appareil";
+          revoke.onclick = async () => {
+            if (!window.confirm(`Révoquer « ${item.label} » ? L’agent devra être enrôlé à nouveau.`)) return;
+            revoke.disabled = true;
+            diagnose.disabled = true;
+            try {
+              await api("/api/v1/devices/revoke", {
+                method: "POST", body: {device_id: item.id}, withConnectors: false
+              });
+              info.textContent = deviceLabels([{...item, active: false}])[0];
+              revoke.remove();
+              diagnose.remove();
+              status.textContent = "Accès de l’appareil désactivé.";
+            } catch {
+              status.textContent = "Impossible de révoquer cet appareil.";
+              revoke.disabled = false;
+              diagnose.disabled = false;
+            }
+          };
+          row.append(diagnose, revoke);
         }
         list.append(row);
       }
