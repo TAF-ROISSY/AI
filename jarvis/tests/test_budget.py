@@ -63,3 +63,27 @@ class BudgetTest(unittest.TestCase):
             {"provider": None, "model": None, "charged_cents": 0, "pending_cents": 10},
             {"provider": "fixture", "model": "m1", "charged_cents": 15, "pending_cents": 0},
         ])
+
+    def test_persistent_provider_limit_and_realm_breakdown_under_concurrency(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        configured = Budget(self.path, provider_limits={"openai": 100})
+
+        def reserve(index):
+            try:
+                resumed = Budget(self.path)
+                return resumed.reserve(str(index), 60, provider="openai", model="fixture",
+                                       realm="personal", purpose="collaboration")
+            except BudgetExceeded:
+                return False
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(list(pool.map(reserve, range(2))).count(True), 1)
+        overview = configured.overview()
+        self.assertEqual(overview["provider_limits"], [
+            {"provider": "openai", "limit_cents": 100, "committed_cents": 60, "remaining_cents": 40},
+        ])
+        self.assertEqual(overview["by_purpose"], [
+            {"realm": "personal", "purpose": "collaboration", "charged_cents": 0, "pending_cents": 60},
+        ])
+        self.assertTrue(configured.reserve("second-provider", 80, provider="gemini", realm="work"))

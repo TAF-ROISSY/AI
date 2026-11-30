@@ -16,7 +16,7 @@ function worker(fetch) {
       addEventListener: (name, handler) => handlers.set(name, handler),
     },
     caches: {
-      keys: async () => ["jarvis-v25", "jarvis-v26", "another-app"],
+      keys: async () => ["jarvis-v26", "jarvis-v27", "another-app"],
       delete: async (name) => deleted.push(name),
       open: async () => ({ match: async () => fallback }),
     },
@@ -29,7 +29,7 @@ test("le cache hors ligne se limite à l'interface publique de JARVIS", async ()
   let activation;
   handlers.get("activate")({ waitUntil: (task) => { activation = task; } });
   await activation;
-  assert.deepEqual(deleted, ["jarvis-v25"]);
+  assert.deepEqual(deleted, ["jarvis-v26"]);
 
   function dispatch(path, headers = []) {
     let response;
@@ -303,4 +303,17 @@ test("l’annonce vocale exige le premier plan et un dialogue disponible", () =>
   for (const settings of [[23,"voice",true,true], [12,"drive",true,true], [12,"voice",false,true], [12,"voice",true,false]]) {
     assert.equal(scope.voiceAlertEligible(...settings), false);
   }
+});
+
+test("le centre de commande montre les usages et les plafonds fournisseurs", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf("  function budgetScopeLines(");
+  const scope = vm.createContext({Intl});
+  vm.runInContext(source.slice(start, source.indexOf("  function deviceLabels(", start)), scope);
+  const lines = scope.budgetScopeLines({
+    by_purpose: [{realm: "work", purpose: "dialogue", charged_cents: 20, pending_cents: 10}],
+    provider_limits: [{provider: "fixture", limit_cents: 100, remaining_cents: 60}]
+  });
+  assert.match(lines[0], /Professionnel · Dialogue : 0,20\s*€ confirmé, 0,10\s*€ réservé/);
+  assert.match(lines[1], /Plafond fixture : 0,60\s*€ disponibles sur 1,00\s*€/);
 });

@@ -13,7 +13,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .approvals import Approvals
-from .budget import Budget, BudgetExceeded
+from .budget import Budget, BudgetExceeded, configured_provider_limits
 from .connectors import Connectors, Operation
 from .conversations import Conversations
 from .devices import Devices
@@ -459,7 +459,7 @@ class Preview(BaseHTTPRequestHandler):
             self.send_json(404, {"detail": "Route inconnue"})
 
 
-def make_server(port, key, database, *, routes=(), push=None, push_public_key=None, executive=None, embeddings=None):
+def make_server(port, key, database, *, routes=(), push=None, push_public_key=None, executive=None, embeddings=None, provider_limits=None):
     if not key:
         raise ValueError("Clé de recette requise")
     memory = Memory(database)
@@ -471,7 +471,7 @@ def make_server(port, key, database, *, routes=(), push=None, push_public_key=No
     server.executive = executive if executive is not None else Executive()
     server.push = push
     server.push_public_key = push_public_key if push is not None else None
-    server.budget = Budget(database)
+    server.budget = Budget(database, provider_limits=provider_limits)
     server.conversations = Conversations(database)
     server.followups = FollowUps(database)
     server.facts = Facts(database)
@@ -501,6 +501,7 @@ def main():
     try:
         owner = Owner(PREVIEW_OWNER["iss"], PREVIEW_OWNER["sub"])
         routes = configured_routes(os.environ)
+        provider_limits = configured_provider_limits(os.environ)
         executive = configured_executive(owner, os.environ)
         embeddings = configured_embeddings(os.environ)
         push, public_key = configured_push(args.database, owner, os.environ)
@@ -508,7 +509,7 @@ def main():
         parser.error("Le transport Web Push nécessite les dépendances optionnelles")
     except ValueError as error:
         parser.error(str(error))
-    with make_server(args.port, key, args.database, routes=routes, push=push, push_public_key=public_key, executive=executive, embeddings=embeddings) as server:
+    with make_server(args.port, key, args.database, routes=routes, push=push, push_public_key=public_key, executive=executive, embeddings=embeddings, provider_limits=provider_limits) as server:
         print(f"http://127.0.0.1:{server.server_port}/jarvis/", flush=True)
         server.service_actions = lambda: server.missions.tick(int(time.time()))
         shutdown = threading.Event()

@@ -1,6 +1,7 @@
 """Registre local de réservations IA. Les montants sont en centimes d'euro."""
 
 from contextlib import contextmanager
+import json
 import sqlite3
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -14,8 +15,13 @@ class Budget:
     MONTHLY_LIMIT = 2_000
     TEST_LIMIT = 200
 
-    def __init__(self, path):
+    def __init__(self, path, *, provider_limits=None):
         self.path = path
+        if provider_limits is not None and (not isinstance(provider_limits, dict) or any(
+            provider not in {"openai", "anthropic", "gemini"} or type(amount) is not int
+            or not 1 <= amount <= self.MONTHLY_LIMIT for provider, amount in provider_limits.items()
+        )):
+            raise ValueError("Plafonds fournisseurs invalides")
         with self._connect() as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS ai_usage (
@@ -27,9 +33,13 @@ class Budget:
                 )
             """)
             columns = {column[1] for column in db.execute("PRAGMA table_info(ai_usage)")}
-            for name in ("provider", "model"):
+            for name in ("provider", "model", "realm", "purpose"):
                 if name not in columns:
                     db.execute(f"ALTER TABLE ai_usage ADD COLUMN {name} TEXT")
+            db.execute("CREATE TABLE IF NOT EXISTS ai_provider_limit (provider TEXT PRIMARY KEY, monthly INTEGER NOT NULL)")
+            if provider_limits is not None:
+                db.execute("DELETE FROM ai_provider_limit")
+                db.executemany("INSERT INTO ai_provider_limit VALUES (?, ?)", provider_limits.items())
 
     @contextmanager
     def _connect(self):
@@ -41,15 +51,15 @@ class Budget:
         finally:
             db.close()
 
-    def reserve(self, request_id, maximum, *, is_test=False, provider=None, model=None):
+    def reserve(self, request_id, maximum, *, is_test=False, provider=None, model=None, realm=None, purpose=None):
         """Réserver avant tout appel externe. False interdit un deuxième appel."""
         if not isinstance(request_id, str) or not request_id.strip():
             raise ValueError("Identifiant de requête manquant")
         if type(maximum) is not int or maximum <= 0:
             raise ValueError("Réservation positive en centimes requise")
         if any(value is not None and (not isinstance(value, str) or not 1 <= len(value) <= 128)
-               for value in (provider, model)):
-            raise ValueError("Fournisseur ou modèle invalide")
+               for value in (provider, model, purpose)) or realm not in (None, "personal", "work"):
+            raise ValueError("Métadonnées budgétaires invalides")
         month = datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m")
         with self._connect() as db:
             if db.execute("SELECT 1 FROM ai_usage WHERE request_id = ?", (request_id,)).fetchone():
@@ -60,6 +70,14 @@ class Budget:
             """, (month,)).fetchone()[0]
             if monthly + maximum > self.MONTHLY_LIMIT:
                 raise BudgetExceeded("Plafond IA mensuel atteint")
+            provider_limit = db.execute("SELECT monthly FROM ai_provider_limit WHERE provider=?", (provider,)).fetchone()
+            if provider_limit is not None:
+                used = db.execute("""
+                    SELECT COALESCE(SUM(COALESCE(charged,reserved)),0)
+                    FROM ai_usage WHERE month=? AND provider=?
+                """, (month, provider)).fetchone()[0]
+                if used + maximum > provider_limit[0]:
+                    raise BudgetExceeded("Plafond mensuel du fournisseur atteint")
             if is_test:
                 testing = db.execute("""
                     SELECT COALESCE(SUM(COALESCE(charged, reserved)), 0)
@@ -68,9 +86,9 @@ class Budget:
                 if testing + maximum > self.TEST_LIMIT:
                     raise BudgetExceeded("Plafond des premiers tests atteint")
             db.execute("""
-                INSERT INTO ai_usage (request_id,month,is_test,reserved,charged,provider,model)
-                VALUES (?, ?, ?, ?, NULL, ?, ?)
-            """, (request_id, month, int(is_test), maximum, provider, model))
+                INSERT INTO ai_usage (request_id,month,is_test,reserved,charged,provider,model,realm,purpose)
+                VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)
+            """, (request_id, month, int(is_test), maximum, provider, model, realm, purpose))
         return True
 
     def overview(self):
@@ -88,6 +106,17 @@ class Budget:
                        SUM(CASE WHEN charged IS NULL THEN reserved ELSE 0 END)
                 FROM ai_usage WHERE month=? GROUP BY provider, model ORDER BY provider, model
             """, (month,)).fetchall()
+            by_purpose = db.execute("""
+                SELECT realm,purpose,SUM(COALESCE(charged,0)),
+                       SUM(CASE WHEN charged IS NULL THEN reserved ELSE 0 END)
+                FROM ai_usage WHERE month=? GROUP BY realm,purpose ORDER BY realm,purpose
+            """, (month,)).fetchall()
+            by_provider = db.execute("""
+                SELECT lim.provider,lim.monthly,COALESCE(SUM(COALESCE(u.charged,u.reserved)),0)
+                FROM ai_provider_limit lim LEFT JOIN ai_usage u ON u.provider=lim.provider AND u.month=?
+                GROUP BY lim.provider,lim.monthly ORDER BY lim.provider
+            """, (month,)).fetchall()
+
         def threshold(committed, limit):
             return max((level for level in (50, 75, 90, 100) if committed * 100 >= limit * level), default=0)
 
@@ -99,6 +128,11 @@ class Budget:
             "test_committed_cents": testing, "monthly_pending_cents": pending,
             "monthly_remaining_cents": max(0, self.MONTHLY_LIMIT - monthly),
             "test_remaining_cents": max(0, self.TEST_LIMIT - testing),
+            "by_purpose": [{"realm": realm, "purpose": purpose, "charged_cents": paid, "pending_cents": held}
+                           for realm, purpose, paid, held in by_purpose],
+            "provider_limits": [{"provider": provider, "limit_cents": limit, "committed_cents": used,
+                                 "remaining_cents": max(0, limit - used)}
+                                for provider, limit, used in by_provider],
             "by_model": [{"provider": provider, "model": model, "charged_cents": paid, "pending_cents": held}
                          for provider, model, paid, held in breakdown],
         }
@@ -118,3 +152,17 @@ class Budget:
                 raise ValueError("Coût déjà comptabilisé")
             db.execute("UPDATE ai_usage SET charged = ? WHERE request_id = ?", (charged, request_id))
         return charged <= reserved
+
+
+
+def configured_provider_limits(config):
+    raw = config.get("JARVIS_PROVIDER_MONTHLY_LIMITS")
+    if raw is None:
+        return None
+    try:
+        limits = json.loads(raw)
+    except ValueError:
+        raise ValueError("Plafonds fournisseurs JSON invalides") from None
+    if not isinstance(limits, dict):
+        raise ValueError("Un objet JSON est requis pour les plafonds fournisseurs")
+    return limits

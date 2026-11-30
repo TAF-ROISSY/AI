@@ -1258,6 +1258,24 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
         return `${identity || "Modèle non renseigné"} : ${format.format(row.charged_cents / 100)} confirmé, ${format.format(row.pending_cents / 100)} réservé`;
       });
   }
+  function budgetScopeLines(data) {
+    const labels = {personal: "Personnel", work: "Professionnel", dialogue: "Dialogue",
+      comparison: "Comparaison", collaboration: "Collaboration"};
+    const eur = new Intl.NumberFormat("fr-FR", {style: "currency", currency: "EUR"});
+    const safe = (value) => Number.isSafeInteger(value) && value >= 0;
+    const counters = Array.isArray(data.by_purpose) ? data.by_purpose : [];
+    const caps = Array.isArray(data.provider_limits) ? data.provider_limits : [];
+    const scoped = counters.filter((item) => item && safe(item.charged_cents) && safe(item.pending_cents))
+      .map((item) => {
+        const name = Object.hasOwn(labels, item.realm) ? labels[item.realm] : "Espace non renseigné";
+        const purpose = Object.hasOwn(labels, item.purpose) ? labels[item.purpose] : "Usage non renseigné";
+        return `${name} · ${purpose} : ${eur.format(item.charged_cents / 100)} confirmé, ${eur.format(item.pending_cents / 100)} réservé`;
+      });
+    const limits = caps.filter((item) => item && typeof item.provider === "string"
+      && safe(item.limit_cents) && safe(item.remaining_cents))
+      .map((item) => `Plafond ${item.provider} : ${eur.format(item.remaining_cents / 100)} disponibles sur ${eur.format(item.limit_cents / 100)}`);
+    return [...scoped, ...limits];
+  }
   function deviceLabels(items) {
     if (!Array.isArray(items)) throw new Error("Liste des appareils invalide");
     return items.slice(0, 25).filter((item) => item && typeof item.label === "string"
@@ -1576,7 +1594,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     try {
       const data = await api("/api/v1/budget");
       status.textContent = formatBudget(data);
-      for (const line of budgetBreakdown(data.by_model)) {
+      for (const line of [...budgetBreakdown(data.by_model), ...budgetScopeLines(data)]) {
         const li = document.createElement("li");
         li.textContent = line;
         models.append(li);

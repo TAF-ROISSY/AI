@@ -24,7 +24,7 @@ async function until(fn, timeout = 12000) {
   try {
     let address = '';
     api = spawn('python3', ['-m', 'jarvis.server.preview', '--port', '0', '--database', join(dir, 'preview.sqlite')],
-      {cwd: checkout, env: {...process.env, JARVIS_PREVIEW_KEY: 'browser-fixture-local', JARVIS_PUSH_PUBLIC_KEY: '', JARVIS_ENABLE_PAID_TESTS: '', JARVIS_GRAPH_ACCESS_TOKEN: '', JARVIS_ICLOUD_USERNAME: '', JARVIS_ICLOUD_APP_PASSWORD: '', JARVIS_ICLOUD_CALDAV_URL: '', JARVIS_EXECUTIVE_BACKGROUND: '', JARVIS_LOCAL_EMBEDDING_MODEL: '', PYTHONDONTWRITEBYTECODE: '1'}});
+      {cwd: checkout, env: {...process.env, JARVIS_PREVIEW_KEY: 'browser-fixture-local', JARVIS_PUSH_PUBLIC_KEY: '', JARVIS_ENABLE_PAID_TESTS: '', JARVIS_PROVIDER_MONTHLY_LIMITS: '{}', JARVIS_GRAPH_ACCESS_TOKEN: '', JARVIS_ICLOUD_USERNAME: '', JARVIS_ICLOUD_APP_PASSWORD: '', JARVIS_ICLOUD_CALDAV_URL: '', JARVIS_EXECUTIVE_BACKGROUND: '', JARVIS_LOCAL_EMBEDDING_MODEL: '', PYTHONDONTWRITEBYTECODE: '1'}});
     api.on('error', error => { address = String(error); });
     api.stdout.on('data', chunk => address += chunk);
     const pageUrl = await until(() => address.match(/http:\/\/127\.0\.0\.1:\d+\/jarvis\//)?.[0]);

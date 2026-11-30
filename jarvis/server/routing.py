@@ -20,13 +20,13 @@ class Route:
     invoke: Callable
 
 
-def complete(routes, budget, request_id, realm, text, *, provider=None, is_test=False):
+def complete(routes, budget, request_id, realm, text, *, provider=None, is_test=False, purpose="dialogue"):
     """Essayez les routes autorisées dans leur ordre de priorité."""
     for index, route in enumerate(routes):
         if realm not in route.realms or (provider and route.provider != provider):
             continue
         attempt = f"{request_id}:{index}"
-        if not budget.reserve(attempt, route.maximum_cents, is_test=is_test, provider=route.provider, model=route.model):
+        if not budget.reserve(attempt, route.maximum_cents, is_test=is_test, provider=route.provider, model=route.model, realm=realm, purpose=purpose):
             raise ValueError("Tentative déjà enregistrée")
         try:
             reply, charged = route.invoke(route.model, text)
@@ -62,7 +62,7 @@ def compare(routes, budget, request_id, realm, text, providers, *, is_test=False
     for index, route in enumerate(choices):
         try:
             result = complete([route], budget, f"{request_id}:compare:{index}",
-                              realm, text, is_test=is_test)
+                              realm, text, is_test=is_test, purpose="comparison")
         except (BudgetExceeded, ProviderUnavailable) as error:
             if not results:
                 raise
@@ -80,7 +80,7 @@ def collaborate(routes, budget, request_id, realm, text, providers, *, is_test=F
     first, second = select_pair(routes, realm, providers)
     if not text.strip() or len(text) > 2000:
         raise ValueError("Demande de collaboration limitée à 2000 caractères")
-    initial = complete([first], budget, f"{request_id}:draft", realm, text, is_test=is_test)
+    initial = complete([first], budget, f"{request_id}:draft", realm, text, is_test=is_test, purpose="collaboration")
     if not initial["within_reservation"]:
         return {**initial, "reviewed": False, "review_provider": second.provider}
     prompt = ("Réponds à la demande d'origine en vérifiant l'exactitude du brouillon. "
@@ -88,7 +88,7 @@ def collaborate(routes, budget, request_id, realm, text, providers, *, is_test=F
               "Signale les incertitudes. Données JSON : " +
               json.dumps({"demande": text, "brouillon": initial["reply"][:2500]}, ensure_ascii=False))
     try:
-        revised = complete([second], budget, f"{request_id}:review", realm, prompt, is_test=is_test)
+        revised = complete([second], budget, f"{request_id}:review", realm, prompt, is_test=is_test, purpose="collaboration")
     except (BudgetExceeded, ProviderUnavailable, ValueError):
         return {**initial, "reviewed": False, "review_provider": second.provider}
     return {**revised, "reviewed": True, "review_provider": second.provider}
