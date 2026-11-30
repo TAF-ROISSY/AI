@@ -7,6 +7,10 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 
+def alert_threshold(committed, limit):
+    return max((level for level in (50, 75, 90, 100) if committed * 100 >= limit * level), default=0)
+
+
 class BudgetExceeded(Exception):
     """Le coût maximal de l'appel dépasserait le plafond."""
 
@@ -95,8 +99,9 @@ class Budget:
             """, (request_id, month, int(is_test), maximum, provider, model, realm, purpose, mission_id))
         return True
 
-    def overview(self):
-        month = datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m")
+    def overview(self, *, now=None):
+        paris = ZoneInfo("Europe/Paris")
+        month = (datetime.now(paris) if now is None else datetime.fromtimestamp(now, paris)).strftime("%Y-%m")
         with self._connect() as db:
             monthly, testing, pending = db.execute("""
                 SELECT
@@ -127,13 +132,10 @@ class Budget:
                 GROUP BY lim.provider,lim.monthly ORDER BY lim.provider
             """, (month,)).fetchall()
 
-        def threshold(committed, limit):
-            return max((level for level in (50, 75, 90, 100) if committed * 100 >= limit * level), default=0)
-
         return {
             "month": month, "currency": "EUR", "monthly_limit_cents": self.MONTHLY_LIMIT,
-            "monthly_alert_percent": threshold(monthly, self.MONTHLY_LIMIT),
-            "test_alert_percent": threshold(testing, self.TEST_LIMIT),
+            "monthly_alert_percent": alert_threshold(monthly, self.MONTHLY_LIMIT),
+            "test_alert_percent": alert_threshold(testing, self.TEST_LIMIT),
             "test_limit_cents": self.TEST_LIMIT, "monthly_committed_cents": monthly,
             "test_committed_cents": testing, "monthly_pending_cents": pending,
             "monthly_remaining_cents": max(0, self.MONTHLY_LIMIT - monthly),
@@ -149,6 +151,22 @@ class Budget:
             "by_model": [{"provider": provider, "model": model, "charged_cents": paid, "pending_cents": held}
                          for provider, model, paid, held in breakdown],
         }
+
+    def publish_alerts(self, now, ingest_alert):
+        status = self.overview(now=now)
+        month = status["month"]
+        scopes = [
+            (f"monthly:{month}", "Budget IA mensuel", status["monthly_alert_percent"]),
+            ("test", "Budget des tests IA", status["test_alert_percent"]),
+        ]
+        for row in status["provider_limits"]:
+            provider = row["provider"]
+            scopes.append((f"provider:{provider}:{month}", f"Budget IA mensuel {provider}",
+                           alert_threshold(row["committed_cents"], row["limit_cents"])))
+        for key, label, level in scopes:
+            if level:
+                ingest_alert("ai-budget", f"{key}:{level}", f"{label} : seuil de {level} % atteint "
+                             "(charges et réservations cumulées).", now, priority=2)
 
     def settle(self, request_id, charged):
         """Comptabiliser le coût confirmé. Un résultat incertain reste réservé."""

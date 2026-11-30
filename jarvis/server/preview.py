@@ -116,7 +116,9 @@ class Preview(BaseHTTPRequestHandler):
             return
         if self.path == "/api/v1/alerts":
             if self.authorized():
-                self.server.missions.tick(int(time.time()))
+                now = int(time.time())
+                self.server.budget.publish_alerts(now, self.server.missions.ingest_alert)
+                self.server.missions.tick(now)
                 self.send_json(200, {"items": self.server.missions.list(inbox=True)})
             return
         if self.path == "/api/v1/connectors":
@@ -454,7 +456,10 @@ class Preview(BaseHTTPRequestHandler):
                 return
             reply = "Note corrigée." if updated else "Note introuvable."
         else:
-            reply = handle(self.server.missions, command, argument, int(time.time()))
+            now = int(time.time())
+            if command == "/alertes":
+                self.server.budget.publish_alerts(now, self.server.missions.ingest_alert)
+            reply = handle(self.server.missions, command, argument, now)
             if reply is None:
                 reply = "Recette locale : /noter TEXTE, /chercher MOT, /rappel MINUTES TEXTE, /missions ou /alertes."
         session = self.server.conversations.record(data.get("session_id"), message, reply)
@@ -530,6 +535,7 @@ def main():
             while not shutdown.wait(15):
                 now = int(time.time())
                 try:
+                    server.budget.publish_alerts(now, server.missions.ingest_alert)
                     push.deliver(server.missions.list(inbox=True), now)
                 except (ValueError, OSError):
                     print("Livraison Web Push indisponible", file=sys.stderr, flush=True)

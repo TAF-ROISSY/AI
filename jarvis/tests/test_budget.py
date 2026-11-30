@@ -1,9 +1,11 @@
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from time import time
 from tempfile import TemporaryDirectory
 
 from jarvis.server.budget import Budget, BudgetExceeded
+from jarvis.server.missions import Missions
 
 
 class BudgetTest(unittest.TestCase):
@@ -98,3 +100,27 @@ class BudgetTest(unittest.TestCase):
         self.assertEqual(status["by_mission"], [
             {"mission_id": "project", "charged_cents": 20, "pending_cents": 15},
         ])
+
+    def test_budget_alerts_keep_stable_ids_across_workers_and_months(self):
+        budget = Budget(self.path, provider_limits={"openai": 200})
+        missions = Missions(self.path)
+        now = int(time())
+        budget.reserve("first", 180, is_test=True, provider="openai")
+        budget.reserve("monthly", 1_820)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(lambda _: budget.publish_alerts(now, missions.ingest_alert), range(2)))
+        alerts = missions.list(inbox=True)
+        self.assertEqual({row["detail"] for row in alerts}, {
+            "Budget des tests IA : seuil de 90 % atteint (charges et réservations cumulées).",
+            "Budget IA mensuel openai : seuil de 90 % atteint (charges et réservations cumulées).",
+            "Budget IA mensuel : seuil de 100 % atteint (charges et réservations cumulées).",
+        })
+        self.assertEqual(len(alerts), 3)
+        for row in alerts:
+            missions.mark_read(row["id"], now)
+        Budget(self.path).publish_alerts(now, Missions(self.path).ingest_alert)
+        self.assertEqual(missions.list(inbox=True), [])
+
+        next_month = now + 35 * 86_400
+        budget.publish_alerts(next_month, missions.ingest_alert)
+        self.assertEqual(missions.list(inbox=True), [])

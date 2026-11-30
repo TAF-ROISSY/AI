@@ -143,13 +143,19 @@ class PreviewTest(unittest.TestCase):
                 result = json.loads(request(base, "/api/v1/chat", "/alertes"))
                 self.assertIn("Rappel de recette", result["reply"])
                 inbox = json.loads(request(base, "/api/v1/alerts"))["items"]
-                self.assertEqual([item["detail"] for item in inbox], ["Rappel de recette"])
-                read = "/api/v1/alerts/" + inbox[0]["id"] + "/read"
+                by_detail = {item["detail"]: item["id"] for item in inbox}
+                warning = "Budget des tests IA : seuil de 50 % atteint (charges et réservations cumulées)."
+                self.assertEqual(set(by_detail), {"Rappel de recette", warning})
+                self.assertEqual(len(inbox), 2)
+                read = "/api/v1/alerts/" + by_detail["Rappel de recette"] + "/read"
                 with self.assertRaises(HTTPError) as forbidden:
                     request(base, read, "", key="invalid")
                 self.assertEqual(forbidden.exception.code, 401)
                 self.assertTrue(json.loads(request(base, read, ""))["read"])
                 self.assertTrue(json.loads(request(base, read, ""))["read"])
+                remaining = json.loads(request(base, "/api/v1/alerts"))["items"]
+                self.assertEqual([item["id"] for item in remaining], [by_detail[warning]])
+                request(base, "/api/v1/alerts/" + by_detail[warning] + "/read", "")
                 self.assertEqual(json.loads(request(base, "/api/v1/alerts"))["items"], [])
 
             run(write)
