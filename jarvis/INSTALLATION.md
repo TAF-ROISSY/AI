@@ -185,3 +185,17 @@ python3 -B -m jarvis.tests.measure_release --reference EMPREINTE_GIT --archive /
 Le JSON est compatible avec `jarvis.server.review_release`. Pour comparer deux révisions, utiliser le même lot de scénarios et le même hôte. Ces mesures concernent trois parcours locaux et leur coût est nul. Le dossier temporaire isole la base de recette. Pour un candidat non approuvé, exécuter la revue dans l’environnement isolé prévu et sans secrets.
 
 Exécuter le collecteur depuis un checkout de confiance. Il lance le serveur de l’archive dans un processus distinct, avec un dossier utilisateur temporaire et une clé fictive. Le collecteur calcule les résultats à partir des réponses HTTP de boucle locale. Ces précautions écartent les secrets hérités par variables d’environnement et ne constituent pas une isolation système. Réserver les candidats non approuvés à un environnement jetable sans secrets ni accès réseau extérieur.
+
+### Sélectionner une version en recette
+
+Sur un hôte POSIX, utiliser un répertoire privé dédié, mode 0700, appartenant au compte qui prépare les versions. Utiliser uniquement des rapports produits par le collecteur de confiance et consigner l’approbation du propriétaire pour l’empreinte retenue.
+
+```sh
+python3 -m jarvis.server.staging_release --root /chemin/prive/recette prepare \
+  --archive candidat.tar --backup sauvegarde-recette.sqlite --baseline reference.json \
+  --candidate candidat.json --allow-file jarvis/index.html --approved-sha256 EMPREINTE
+python3 -m jarvis.server.staging_release --root /chemin/prive/recette select \
+  --approved-sha256 EMPREINTE --expected-current none
+```
+
+Pour changer de version ou revenir à une version préparée antérieure, remplacer `none` par l’empreinte actuellement sélectionnée. L’outil met à jour le lien `current` et garde chaque base de recette dans son propre répertoire. Il ne redémarre aucun processus. Pour exercer la sélection, démarrer séparément le serveur local depuis `current` avec sa propre base `memory.sqlite`.
