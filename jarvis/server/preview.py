@@ -141,6 +141,10 @@ class Preview(BaseHTTPRequestHandler):
                 enabled = "missions.list" in self.server.connectors.available({"missions:read"})
                 self.send_json(200, {"operation": "missions.list", "enabled": enabled})
             return
+        if self.path == "/api/v1/auth/connector-sessions":
+            if self.authorized():
+                self.send_json(200, {"items": self.server.owner_sessions.connector_sessions(int(time.time()))})
+            return
         if self.path == "/api/v1/actions":
             if self.authorized():
                 self.send_json(200, self.server.approvals.unresolved(PREVIEW_OWNER, int(time.time())))
@@ -196,6 +200,7 @@ class Preview(BaseHTTPRequestHandler):
             response = {"token": token, "expires": expires}
             if scope != "owner":
                 response["scope"] = scope
+                response["reference"] = self.server.owner_sessions.connector_reference(token)
             self.send_json(201, response)
             return
         if self.path == "/api/v1/auth/session/revoke":
@@ -293,6 +298,15 @@ class Preview(BaseHTTPRequestHandler):
                 method = self.server.devices.stop if operation == "stop" else self.server.devices.resume
                 method(PREVIEW_OWNER)
                 self.send_json(200, {"stopped": operation == "stop"})
+            return
+        if self.path == "/api/v1/auth/connector-sessions/revoke":
+            try:
+                reference = self.read_object().get("reference")
+                revoked = self.server.owner_sessions.revoke_connector(reference)
+            except ValueError:
+                self.send_json(400, {"detail": "Référence de session invalide"})
+            else:
+                self.send_json(200, {"revoked": revoked})
             return
         if self.path == "/api/v1/connectors/policy":
             try:

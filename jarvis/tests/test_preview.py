@@ -65,21 +65,21 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(result["items"], [])
                 policy = "/api/v1/connectors/policy"
                 disabled = {"operation": "missions.list", "enabled": False}
-                def update_policy(body, key="test-key"):
-                    change = Request(base + policy, data=json.dumps(body).encode(),
+                def update_policy_at(path, body, key="test-key"):
+                    change = Request(base + path, data=json.dumps(body).encode(),
                                      headers={"X-Jarvis-Key": key, "Content-Type": "application/json"})
                     with urlopen(change, timeout=2) as response:
                         return json.load(response)
 
                 with self.assertRaises(HTTPError) as forbidden:
-                    update_policy(disabled, key="bad")
+                    update_policy_at(policy, disabled, key="bad")
                 self.assertEqual(forbidden.exception.code, 401)
-                self.assertEqual(update_policy(disabled), disabled)
+                self.assertEqual(update_policy_at(policy, disabled), disabled)
                 self.assertEqual(json.loads(request(base, "/api/v1/connectors")), {"operations": []})
                 with self.assertRaises(HTTPError) as blocked:
                     request(base, "/api/v1/connectors/missions.list", "")
                 self.assertEqual(blocked.exception.code, 403)
-                update_policy({**disabled, "enabled": True})
+                update_policy_at(policy, {**disabled, "enabled": True})
                 self.assertEqual(json.loads(request(base, "/api/v1/connectors/missions.list", ""))["items"], [])
                 scoped = json.loads(request(base, "/api/v1/auth/connector-session", ""))
                 self.assertEqual(scoped["scope"], "missions:read")
@@ -96,6 +96,22 @@ class PreviewTest(unittest.TestCase):
                 with self.assertRaises(HTTPError) as withdrawn:
                     request(base, "/api/v1/connectors", key="", bearer=token)
                 self.assertEqual(withdrawn.exception.code, 401)
+                managed = json.loads(request(base, "/api/v1/auth/connector-session", ""))
+                management = "/api/v1/auth/connector-sessions"
+                self.assertEqual(json.loads(request(base, management)), {"items": [
+                    {"reference": managed["reference"], "expires": managed["expires"]}
+                ]})
+                with self.assertRaises(HTTPError) as scope_denied:
+                    request(base, management, key="", bearer=managed["token"])
+                self.assertEqual(scope_denied.exception.code, 401)
+                self.assertTrue(update_policy_at(
+                    management + "/revoke", {"reference": managed["reference"]}
+                )["revoked"])
+                self.assertEqual(json.loads(request(base, management)), {"items": []})
+                with self.assertRaises(HTTPError) as managed_revoked:
+                    request(base, "/api/v1/connectors", key="", bearer=managed["token"])
+                self.assertEqual(managed_revoked.exception.code, 401)
+
 
 
                 with self.assertRaises(HTTPError) as rejected:
