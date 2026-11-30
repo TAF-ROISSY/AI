@@ -17,6 +17,7 @@ from .budget import Budget, BudgetExceeded
 from .connectors import Connectors, Operation
 from .conversations import Conversations
 from .devices import Devices
+from .embeddings import configured_embeddings
 from .executive import Executive, configured_executive, draft_reply
 from .followups import FollowUps
 from .memory import Memory
@@ -386,6 +387,23 @@ class Preview(BaseHTTPRequestHandler):
         elif command == "/noter" and argument.strip():
             saved = self.server.memory.remember("personal", argument, "recette locale")
             reply = "Note enregistrée." if saved else "Cette note existe déjà."
+        elif command == "/chercher-sens":
+            embed = self.server.embeddings
+            if embed is None:
+                self.send_json(503, {"detail": "Moteur de recherche sémantique local non configuré"})
+                return
+            try:
+                result = self.server.memory.semantic_search("personal", argument, embed,
+                                                           batch=embed.batch, candidate_limit=64)
+            except ValueError as error:
+                self.send_json(400, {"detail": str(error)})
+                return
+            except RuntimeError as error:
+                self.send_json(503, {"detail": str(error)})
+                return
+            reply = "\n".join(f"{row['id']} · {row['body']}" for row in result["items"]) or "Aucune note proche."
+            if result["truncated"]:
+                reply += "\nRecherche limitée aux 64 notes personnelles les plus récentes."
         elif command == "/chercher":
             matches = self.server.memory.search("personal", argument, limit=5)
             reply = "\n".join(item["body"] for item in matches) or "Aucune note trouvée."
@@ -421,7 +439,7 @@ class Preview(BaseHTTPRequestHandler):
             self.send_json(404, {"detail": "Route inconnue"})
 
 
-def make_server(port, key, database, *, routes=(), push=None, push_public_key=None, executive=None):
+def make_server(port, key, database, *, routes=(), push=None, push_public_key=None, executive=None, embeddings=None):
     if not key:
         raise ValueError("Clé de recette requise")
     memory = Memory(database)
@@ -429,6 +447,7 @@ def make_server(port, key, database, *, routes=(), push=None, push_public_key=No
     server = ThreadingHTTPServer(("127.0.0.1", port), Preview)
     server.key = key.encode("utf-8")
     server.routes = tuple(routes)
+    server.embeddings = embeddings
     server.executive = executive if executive is not None else Executive()
     server.push = push
     server.push_public_key = push_public_key if push is not None else None
@@ -462,12 +481,13 @@ def main():
         owner = Owner(PREVIEW_OWNER["iss"], PREVIEW_OWNER["sub"])
         routes = configured_routes(os.environ)
         executive = configured_executive(owner, os.environ)
+        embeddings = configured_embeddings(os.environ)
         push, public_key = configured_push(args.database, owner, os.environ)
     except ImportError:
         parser.error("Le transport Web Push nécessite les dépendances optionnelles")
     except ValueError as error:
         parser.error(str(error))
-    with make_server(args.port, key, args.database, routes=routes, push=push, push_public_key=public_key, executive=executive) as server:
+    with make_server(args.port, key, args.database, routes=routes, push=push, push_public_key=public_key, executive=executive, embeddings=embeddings) as server:
         print(f"http://127.0.0.1:{server.server_port}/jarvis/", flush=True)
         server.service_actions = lambda: server.missions.tick(int(time.time()))
         shutdown = threading.Event()

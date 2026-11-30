@@ -80,3 +80,18 @@ class MemoryTest(unittest.TestCase):
             result = memory.semantic_search("personal", "transport", vectors.__getitem__)
             self.assertEqual([item["body"] for item in result["items"]], ["Fret aérien"])
             self.assertFalse(result["truncated"])
+
+    def test_semantic_batches_only_include_recent_notes_from_the_requested_realm(self):
+        from unittest.mock import Mock
+
+        with TemporaryDirectory() as directory:
+            memory = Memory(Path(directory) / "memory.sqlite")
+            for item in ("Plus ancienne", "Récente", "Dernière"):
+                memory.remember("personal", item, "source")
+            memory.remember("work", "Travail privé", "source")
+            batch = Mock(return_value=[[1, 0], [0, 1]])
+            result = memory.semantic_search("personal", "requête", lambda _: [1, 0],
+                                            batch=batch, candidate_limit=2)
+            batch.assert_called_once_with(["Dernière", "Récente"])
+            self.assertTrue(result["truncated"])
+            self.assertEqual([item["body"] for item in result["items"]], ["Dernière"])

@@ -114,16 +114,16 @@ class Memory:
             """, (realm, query.strip().casefold(), limit))
             return [dict(row) for row in rows]
 
-    def semantic_search(self, realm, query, embed, *, limit=5, min_score=.25):
+    def semantic_search(self, realm, query, embed, *, limit=5, min_score=.25, batch=None, candidate_limit=250):
         """Recherche par similarité avec un moteur d'embeddings local injecté."""
         self._check_realm(realm)
         if not isinstance(query, str) or not 1 <= len(query.strip()) <= 2000:
             raise ValueError("Recherche invalide")
-        if type(limit) is not int or not 1 <= limit <= 25 or not 0 <= min_score <= 1:
+        if (type(limit) is not int or not 1 <= limit <= 25 or not 0 <= min_score <= 1
+                or type(candidate_limit) is not int or not 1 <= candidate_limit <= 250):
             raise ValueError("Limites de recherche invalides")
 
-        def normalized(text):
-            vector = embed(text)
+        def normalized(vector):
             if (not isinstance(vector, (list, tuple)) or not 1 <= len(vector) <= 4096
                     or not all(type(value) in (float, int) and math.isfinite(value) for value in vector)):
                 raise ValueError("Vecteur invalide")
@@ -133,19 +133,26 @@ class Memory:
         with closing(sqlite3.connect(self.path)) as db:
             db.row_factory = sqlite3.Row
             candidates = db.execute("""
-                SELECT id,body,source,saved_at FROM memory WHERE realm=? ORDER BY id DESC LIMIT 251
-            """, (realm,)).fetchall()
-        needle = normalized(query.strip())
+                SELECT id,body,source,saved_at FROM memory WHERE realm=? ORDER BY id DESC LIMIT ?
+            """, (realm, candidate_limit + 1)).fetchall()
+        needle = normalized(embed(query.strip()))
         results = []
-        for row in candidates[:250]:
-            vector = normalized(row["body"])
-            if len(vector) != len(needle):
-                raise ValueError("Dimensions incompatibles")
-            score = sum(x * y for x, y in zip(needle, vector))
-            if score >= min_score:
-                results.append({**dict(row), "score": min(score, 1.0)})
+        selected = candidates[:candidate_limit]
+        for offset in range(0, len(selected), 16):
+            rows = selected[offset:offset + 16]
+            texts = [row["body"] for row in rows]
+            vectors = batch(texts) if batch is not None else [embed(text) for text in texts]
+            if len(vectors) != len(rows):
+                raise ValueError("Nombre de vecteurs incompatible")
+            for row, raw_vector in zip(rows, vectors):
+                vector = normalized(raw_vector)
+                if len(vector) != len(needle):
+                    raise ValueError("Dimensions incompatibles")
+                score = sum(x * y for x, y in zip(needle, vector))
+                if score >= min_score:
+                    results.append({**dict(row), "score": min(score, 1.0)})
         results.sort(key=lambda row: (-row["score"], -row["id"]))
-        return {"items": results[:limit], "truncated": len(candidates) > 250}
+        return {"items": results[:limit], "truncated": len(candidates) > candidate_limit}
 
     def export_notes(self, realm):
         """Itère sur un seul univers dans le format réimportable."""
