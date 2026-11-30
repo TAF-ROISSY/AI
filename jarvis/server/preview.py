@@ -19,6 +19,7 @@ from .conversations import Conversations
 from .devices import Devices
 from .embeddings import configured_embeddings
 from .executive import Executive, configured_executive, draft_reply
+from .facts import Facts
 from .followups import FollowUps
 from .memory import Memory
 from .mission_commands import handle
@@ -387,6 +388,25 @@ class Preview(BaseHTTPRequestHandler):
         elif command == "/noter" and argument.strip():
             saved = self.server.memory.remember("personal", argument, "recette locale")
             reply = "Note enregistrée." if saved else "Cette note existe déjà."
+        elif command == "/fait":
+            label, _, value = argument.strip().partition(" ")
+            try:
+                identity, state = self.server.facts.declare("personal", label, value)
+            except ValueError as error:
+                self.send_json(400, {"detail": str(error)})
+                return
+            reply = ("Valeur en conflit : " if state == "pending" else "Fait enregistré : ") + str(identity)
+        elif command == "/contradictions":
+            rows = self.server.facts.conflicts("personal")
+            reply = "\n".join(f"{row['id']} · {row['label']} : {row['current']} → {row['proposed']}"
+                              for row in rows) or "Aucune contradiction à arbitrer."
+        elif command in {"/adopter-fait", "/refuser-fait"}:
+            reference = argument.strip()
+            if not reference.isascii() or not reference.isdecimal() or len(reference) > 18:
+                self.send_json(400, {"detail": "Identifiant du fait requis"})
+                return
+            changed = self.server.facts.resolve("personal", int(reference), accept=command == "/adopter-fait")
+            reply = "Décision enregistrée." if changed else "Fait à arbitrer introuvable."
         elif command == "/chercher-sens":
             embed = self.server.embeddings
             if embed is None:
@@ -454,6 +474,7 @@ def make_server(port, key, database, *, routes=(), push=None, push_public_key=No
     server.budget = Budget(database)
     server.conversations = Conversations(database)
     server.followups = FollowUps(database)
+    server.facts = Facts(database)
     server.owner_sessions = Sessions(database)
     server.memory = memory
     server.missions = missions
