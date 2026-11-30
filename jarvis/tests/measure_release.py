@@ -39,7 +39,14 @@ def measure(database):
                         status, data = error.code, json.load(error)
                 elapsed = (perf_counter_ns() - start + 999_999) // 1_000_000
                 scenarios[name] = {"latency_ms": elapsed, "cost_cents": 0}
-                outcomes[name] = status == code and isinstance(data, dict)
+                valid = status == code and isinstance(data, dict)
+                if valid and name == "service":
+                    valid = isinstance(data.get("version"), str) and bool(data["version"])
+                elif valid and name == "budget_owner":
+                    valid = data.get("monthly_remaining_cents") == 2000
+                elif valid and name == "budget_without_key":
+                    valid = set(data) == {"detail"}
+                outcomes[name] = valid
             return {"tests_passed": outcomes["service"] and outcomes["budget_owner"],
                     "security_passed": outcomes["budget_without_key"], "scenarios": scenarios}
         finally:

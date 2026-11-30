@@ -173,3 +173,13 @@ Dans **Centre de commande → Connecteurs**, la commande affiche l’état de la
 Pour un client REST qui lit seulement les missions par connecteur, le propriétaire peut créer un jeton temporaire avec `POST /api/v1/auth/connector-session` et sa clé propriétaire. Le client reçoit uniquement le jeton et le présente comme `Authorization: Bearer …`. Pendant quinze minutes, il peut consulter `GET /api/v1/connectors` et appeler `POST /api/v1/connectors/missions.list`, sous réserve que la lecture soit activée. Présenter ce jeton à `POST /api/v1/auth/session/revoke` le révoque immédiatement. Les jetons limités utilisent une table distincte des sessions propriétaire pour conserver l’isolation lors d’un retour à une ancienne version.
 
 La création d’un jeton fournit aussi une référence distincte du secret. Le propriétaire peut lister les références actives via `GET /api/v1/auth/connector-sessions` et retirer un accès via `POST /api/v1/auth/connector-sessions/revoke`, corps JSON `{"reference":"…"}`. La réponse de liste ne contient aucun jeton. Garder la référence de création associée au client qui a reçu le jeton.
+
+### Collecter les mesures de recette JAR-012
+
+Depuis une révision Git de confiance, fournir l’empreinte complète de la référence et un nouveau chemin d’archive. La commande démarre le code de l’archive dans un dossier temporaire avec une base fictive et vérifie la santé HTTP, l’accès propriétaire au budget et le refus sans clé.
+
+```sh
+python3 -B -m jarvis.tests.measure_release --reference EMPREINTE_GIT --archive /chemin/prive/jarvis.tar > /chemin/prive/mesures.json
+```
+
+Le JSON est compatible avec `jarvis.server.review_release`. Pour comparer deux révisions, utiliser le même lot de scénarios et le même hôte. Ces mesures concernent trois parcours locaux et leur coût est nul. Le dossier temporaire isole la base de recette. Pour un candidat non approuvé, exécuter la revue dans l’environnement isolé prévu et sans secrets.

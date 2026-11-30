@@ -307,3 +307,5 @@ Après sélection d’un fil serveur, son historique ouvert dans le centre de co
 **JAR-010 et JAR-013 · Jetons REST à portée limitée.** Une clé propriétaire peut créer un jeton temporaire et révocable, limité au catalogue de connecteurs et à la lecture des missions. Le client ne reçoit pas la clé propriétaire. Les tests vérifient le refus des routes privées, la révocation et l’isolation des jetons lors d’un retour à l’ancien registre. L’authentification de l’hôte privé et la configuration par compte restent ouvertes.
 
 **JAR-010 et JAR-013 · Gestion des accès REST.** Le propriétaire peut lister les références des jetons limités actifs et retirer un accès par référence, sans récupérer le secret. La recette vérifie qu’un client limité ne voit pas la liste et que son jeton est refusé après révocation.
+
+**JAR-012 · Collecte de mesures.** Un collecteur archive la révision Git, relance cette archive avec des données fictives et mesure trois parcours HTTP locaux. Le rapport contient l’empreinte et la liste des fichiers modifiés et peut alimenter la comparaison de recette. L’exécution isolée des propositions et l’activation sous validation restent ouvertes.
