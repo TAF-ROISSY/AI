@@ -267,3 +267,5 @@ Grille mise à jour : **45 critères sur 75**, soit **60 %**.
 **Supervision JAR-014.** Le diagnostic local vérifie SQLite, l’espace disque, le service de boucle locale et les dépendances facultatives sélectionnées. Le résultat est exploitable par un superviseur. Le déclenchement périodique sur l’hôte permanent et le rapprochement sur relevés réels restent à valider. La grille reste à 45 sur 75.
 
 **Surveillance périodique JAR-014.** Le diagnostic peut publier ses transitions dans le fil privé et conserve l’état entre deux exécutions. Le guide de reprise décrit son déclenchement par un superviseur externe au service HTTP. Ce déclenchement reste à activer et à valider sur l’hôte permanent, et le rapprochement reste à éprouver sur les relevés réels.
+
+**Installation de la surveillance JAR-014.** Les unités systemd livrées planifient le diagnostic indépendamment du processus HTTP et conservent le rapport dans le journal système. Le guide de reprise indique les valeurs à adapter et la séquence de validation. L’installation sur l’hôte permanent reste à faire.

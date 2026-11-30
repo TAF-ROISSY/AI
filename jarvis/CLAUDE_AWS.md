@@ -33,3 +33,21 @@ Premiers accès codés à partir des routes existantes : clients, dossiers et ar
 Après démarrage sur l’hôte privé, utiliser `python3 -m jarvis.server.host_check --database CHEMIN_SQLITE --port PORT_LOCAL` pour valider la base, le volume et la réponse HTTP locale. Le JSON et le code de sortie conviennent à une exécution périodique par le superviseur de l’hôte. Choisir le seuil disque et les contrôles de dépendances selon les services activés.
 
 Pour la surveillance continue, configurer le superviseur du serveur pour exécuter périodiquement la commande `host_check` avec `--publish`, en dehors du processus HTTP. Remonter le code de sortie et conserver le rapport JSON même si le service ou SQLite est momentanément indisponible. En recette, vérifier une première exécution saine, un défaut contrôlé, l’absence de doublon et le rétablissement avant d’activer en production.
+
+### Installer la surveillance sur un hôte Linux avec systemd
+
+Les unités dans `jarvis/deploy/systemd` supposent que le dépôt est sous `/opt/jarvis`, que le compte de service est `jarvis`, et que la base se trouve dans `/var/lib/jarvis/jarvis.sqlite` avec le serveur en écoute locale sur le port 8765. Adapter ces valeurs à l’hôte avant l’installation. Si JARVIS tourne dans un environnement virtuel, utiliser le même interpréteur Python dans `ExecStart`. Pour l’option `--publish`, le compte doit pouvoir écrire dans le répertoire de la base, y compris les fichiers auxiliaires SQLite. Adapter aussi `ReadWritePaths` si la base se trouve ailleurs.
+
+Sur l’hôte de recette, après validation des chemins et du compte de service :
+
+```sh
+sudo install -m 0644 jarvis/deploy/systemd/jarvis-host-check.service jarvis/deploy/systemd/jarvis-host-check.timer /etc/systemd/system/
+sudo systemd-analyze verify /etc/systemd/system/jarvis-host-check.service /etc/systemd/system/jarvis-host-check.timer
+sudo systemctl daemon-reload
+sudo systemctl start jarvis-host-check.service
+sudo journalctl -u jarvis-host-check.service -n 30 --no-pager
+sudo systemctl enable --now jarvis-host-check.timer
+systemctl list-timers jarvis-host-check.timer
+```
+
+Le minuteur relance le contrôle cinq minutes après chaque exécution. Le rapport du service reste dans le journal systemd si le serveur HTTP ou SQLite est indisponible. Retirer la surveillance avec `sudo systemctl disable --now jarvis-host-check.timer`.
