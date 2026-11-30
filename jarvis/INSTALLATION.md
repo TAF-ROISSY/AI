@@ -159,3 +159,5 @@ python3 -m jarvis.server.recover_approval --database /chemin/prive/jarvis.sqlite
 ```
 
 La commande ne relance aucune opération et ne traite que l’état `running`. Chercher ensuite le résultat côté connecteur. Le propriétaire peut consigner la vérification avec `POST /api/v1/actions/REFERENCE/reconcile`, en transmettant `happened` (booléen) et `evidence` (référence vérifiable).
+
+Pour autoriser en recette la création de tâches dans la liste Microsoft To Do configurée, définir `JARVIS_GRAPH_TODO_WRITE=1` avec un jeton Microsoft délégué disposant de `Tasks.ReadWrite`. Utiliser une liste de recette autorisée. `/proposer-tache TITRE` prépare la demande pour cinq minutes. La création part uniquement après validation dans JARVIS. En cas de résultat incertain, vérifier la liste et rapprocher l’action avant d’en proposer une nouvelle. [Contrat Microsoft Graph](https://learn.microsoft.com/en-us/graph/api/todotasklist-post-tasks?view=graph-rest-1.0)

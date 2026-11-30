@@ -14,7 +14,8 @@ PARIS = ZoneInfo("Europe/Paris")
 
 
 class Executive:
-    def __init__(self, graph=None, task_list=None, icloud=None, calendar=None):
+    def __init__(self, graph=None, task_list=None, icloud=None, calendar=None, todo_write=False):
+        self.todo_write = todo_write
         self.graph, self.task_list, self.icloud, self.calendar = graph, task_list, icloud, calendar
 
     def outlook_threads(self, claims):
@@ -143,4 +144,5 @@ def configured_executive(owner, config):
                 calendar = ICloudCalendar(owner, credentials, collection)
             except ImportError:
                 raise ValueError("Le calendrier iCloud nécessite requirements-calendar.txt") from None
-    return Executive(graph=graph, task_list=task_list, icloud=icloud, calendar=calendar)
+    return Executive(graph=graph, task_list=task_list, icloud=icloud, calendar=calendar,
+                     todo_write=bool(graph and config.get("JARVIS_GRAPH_TODO_WRITE") == "1"))

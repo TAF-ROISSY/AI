@@ -296,14 +296,16 @@ class Preview(BaseHTTPRequestHandler):
             try:
                 if parts[5] == "confirm":
                     result = self.server.approvals.approve(PREVIEW_OWNER, parts[4], int(time.time()),
-                                                           permissions={"missions:write"})
-                    self.send_json(200, {"mission_id": result})
+                                                           permissions={"missions:write", "todo:write"})
+                    self.send_json(200, result if isinstance(result, dict) else {"mission_id": result})
                 elif self.server.approvals.reject(PREVIEW_OWNER, parts[4]):
                     self.send_json(200, {"rejected": True})
                 else:
                     self.send_json(409, {"detail": "Action déjà traitée ou inconnue"})
             except (PermissionError, ValueError):
                 self.send_json(409, {"detail": "Action inconnue, expirée ou déjà traitée"})
+            except RuntimeError:
+                self.send_json(502, {"detail": "Résultat incertain. Vérifier le connecteur avant rapprochement."})
             return
         if self.path == "/api/v1/claude/check":
             self.send_json(200, {"ok": False, "detail": "Fournisseur absent en recette locale"})
@@ -353,6 +355,23 @@ class Preview(BaseHTTPRequestHandler):
             pending.append({"id": action, "summary": f"Planifier dans {minutes} min : {detail.strip()}",
                             "expires_at": datetime.fromtimestamp(expires, timezone.utc).isoformat()})
             reply = "Rappel préparé. Valide l’action pour le planifier."
+        elif command == "/proposer-tache":
+            target = self.server.executive
+            if "todo.create" not in self.server.connectors.available({"todo:write"}):
+                self.send_json(503, {"detail": "Création Microsoft To Do non activée"})
+                return
+            title = argument.strip()
+            if not 1 <= len(title) <= 255:
+                self.send_json(400, {"detail": "Utiliser /proposer-tache TITRE (255 caractères maximum)"})
+                return
+            expires = int(time.time()) + 300
+            action = self.server.approvals.propose(
+                PREVIEW_OWNER, "todo.create", {"title": title, "list_id": target.task_list},
+                expires, permissions={"todo:write"},
+            )
+            pending.append({"id": action, "summary": f"Créer une tâche Microsoft To Do : {title}",
+                            "expires_at": datetime.fromtimestamp(expires, timezone.utc).isoformat()})
+            reply = "Tâche préparée. Valide l’action pour l’ajouter à la liste Microsoft To Do configurée."
         elif command in {"/comparer", "/collaborer"}:
             left, right, prompt = (argument.strip().split(maxsplit=2) + ["", ""])[:3]
             if not prompt or left not in {"openai", "anthropic", "gemini"} or right not in {"openai", "anthropic", "gemini"} or left == right:
@@ -524,9 +543,20 @@ def make_server(port, key, database, *, routes=(), push=None, push_public_key=No
     server.owner_sessions = Sessions(database)
     server.memory = memory
     server.missions = missions
+    operations = {
+        "missions.list": Operation("missions:read", lambda _: missions.list()),
+        "missions.schedule": Operation("missions:write", lambda data: missions.schedule(data["detail"], data["due"])),
+    }
+    target = server.executive
+    if target.todo_write and target.graph and target.task_list:
+        def create_todo(data):
+            if data["list_id"] != target.task_list:
+                raise RuntimeError("La liste approuvée ne correspond plus à la configuration")
+            return {"task_id": target.graph.create_task(PREVIEW_OWNER, data["list_id"], data["title"])}
+
+        operations["todo.create"] = Operation("todo:write", create_todo)
     server.connectors = Connectors(
-        {"missions.list": Operation("missions:read", lambda _: missions.list()),
-         "missions.schedule": Operation("missions:write", lambda data: missions.schedule(data["detail"], data["due"]))},
+        operations,
         lambda actor, name, event: print(json.dumps({"actor": actor, "operation": name, "event": event}),
                                           file=sys.stderr, flush=True),
     )

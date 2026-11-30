@@ -133,3 +133,55 @@ store.approve({"iss": "issuer", "sub": "me"}, sys.argv[2], 1, permissions={"draf
                 store.approve(identity, action, 2, permissions=rights)
             self.assertTrue(store.reconcile(identity, action, happened=False, evidence="Journal contrôlé"))
             run.assert_not_called()
+
+    def test_todo_creation_requires_owner_confirmation_and_uses_fixed_list(self):
+        import io
+        import json
+        import threading
+        from urllib.error import HTTPError
+        from urllib.request import Request, urlopen
+
+        from jarvis.server.executive import Executive
+        from jarvis.server.microsoft import Microsoft
+        from jarvis.server.preview import PREVIEW_OWNER, make_server
+
+        graph_owner = Owner(PREVIEW_OWNER["iss"], PREVIEW_OWNER["sub"])
+        opener = Mock()
+        opener.open.return_value = io.BytesIO(b'{"id":"task-fixture"}')
+        graph = Microsoft(graph_owner, lambda: "todo-fixture", opener=opener)
+        executive = Executive(graph, "private-list=", todo_write=True)
+        with TemporaryDirectory() as directory:
+            with make_server(0, "approval-fixture", Path(directory) / "db.sqlite", executive=executive) as server:
+                thread = threading.Thread(target=server.serve_forever)
+                thread.start()
+                try:
+                    base = f"http://127.0.0.1:{server.server_port}/api/v1"
+
+                    def post(path, data, key="approval-fixture"):
+                        request = Request(base + path, data=json.dumps(data).encode(),
+                                          headers={"X-Jarvis-Key": key, "Content-Type": "application/json"})
+                        with urlopen(request, timeout=2) as response:
+                            return json.load(response)
+
+                    draft = post("/chat", {"message": "/proposer-tache Appeler le dépôt"})
+                    action = draft["pending_actions"][0]
+                    self.assertIn("Appeler le dépôt", action["summary"])
+                    opener.open.assert_not_called()
+                    path = f"/actions/{action['id']}/confirm"
+                    with self.assertRaises(HTTPError) as forbidden:
+                        post(path, {}, key="bad")
+                    self.assertEqual(forbidden.exception.code, 401)
+                    opener.open.assert_not_called()
+                    self.assertEqual(post(path, {}), {"task_id": "task-fixture"})
+                    with self.assertRaises(HTTPError) as duplicate:
+                        post(path, {})
+                    self.assertEqual(duplicate.exception.code, 409)
+                    opener.open.assert_called_once()
+                    graph_request = opener.open.call_args.args[0]
+                    self.assertEqual(graph_request.get_method(), "POST")
+                    self.assertEqual(graph_request.full_url,
+                                     "https://graph.microsoft.com/v1.0/me/todo/lists/private-list%3D/tasks")
+                    self.assertEqual(json.loads(graph_request.data), {"title": "Appeler le dépôt"})
+                finally:
+                    server.shutdown()
+                    thread.join()
