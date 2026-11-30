@@ -14,6 +14,18 @@ async function until(fn, timeout = 12000) {
   throw new Error('Condition de recette non satisfaite');
 }
 
+function audioFixture() {
+  const rate = 16000, samples = rate * 2;
+  const wav = Buffer.alloc(44 + samples * 2);
+  wav.write("RIFF", 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
+  wav.write("data", 36); wav.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i++) wav.writeInt16LE(Math.round(6000 * Math.sin(i * 440 * 2 * Math.PI / rate)), 44 + i * 2);
+  return wav.toString("base64");
+}
+
 (async () => {
   const chromeBinary = process.env.JARVIS_CHROME || (
     process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome'
@@ -31,7 +43,7 @@ async function until(fn, timeout = 12000) {
     const origin = new URL(pageUrl).origin;
     chrome = spawn(chromeBinary, [
       '--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking',
-      '--remote-debugging-port=0', '--user-data-dir=' + join(dir, 'chrome'), 'about:blank'
+      '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--remote-debugging-port=0', '--user-data-dir=' + join(dir, 'chrome'), 'about:blank'
     ], {stdio: 'ignore'});
     chrome.on('error', error => { console.error(error.message); });
     const port = (await until(() => readFile(join(dir, 'chrome', 'DevToolsActivePort'), 'utf8'))).split('\n')[0];
@@ -75,6 +87,34 @@ async function until(fn, timeout = 12000) {
       assert.ok(layout[0] <= layout[1], JSON.stringify(layout));
       assert.equal(layout[2], width > 720 ? 'grid' : 'flex');
     }
+    const frame = 'document.getElementById("reactor").toDataURL()';
+    const moving = await run(frame);
+    assert.ok(moving.length > 2000, "Le réacteur doit dessiner un canvas non vide");
+    await until(async () => await run(frame) !== moving);
+    await cdp("Emulation.setEmulatedMedia", {features:[{name:"prefers-reduced-motion", value:"reduce"}]});
+    await until(() => run('matchMedia("(prefers-reduced-motion: reduce)").matches'));
+    await delay(150);
+    const still = await run(frame);
+    await delay(150);
+    assert.equal(await run(frame), still, "Le réacteur doit rester fixe en mouvement réduit");
+    await run('Object.defineProperty(navigator,"onLine",{configurable:true,value:false}); dispatchEvent(new Event("offline")); true');
+    assert.equal(await run('document.getElementById("state").textContent'), "HORS CONNEXION");
+    assert.notEqual(await run(frame), still, "Le réacteur fixe doit encore refléter un changement d’état");
+    await run('delete navigator.onLine; dispatchEvent(new Event("online")); true');
+    await cdp("Emulation.setEmulatedMedia", {features:[]});
+
+    await run(`(() => {
+      const send = window.fetch.bind(window);
+      const wav = Uint8Array.from(atob(${JSON.stringify(audioFixture())}), c => c.charCodeAt(0));
+      window.fetch = (url, options) => new URL(url, location.href).pathname === "/api/v1/tts"
+        ? Promise.resolve(new Response(wav, {headers:{"Content-Type":"audio/wav"}})) : send(url, options);
+      document.getElementById("openSettings").click();
+      document.getElementById("voiceTest").click();
+      document.getElementById("closeSettings").click();
+      return true;
+    })()`);
+    await until(() => run('document.getElementById("state").textContent === "RÉPONSE" && document.getElementById("caption").textContent.includes("Bonjour")'));
+    await until(() => run('document.getElementById("state").textContent === "PRÊT" && !document.getElementById("caption").textContent'));
     await run('document.getElementById("openCommand").click(); document.getElementById("commandAlerts").click(); true');
     await until(() => run('document.getElementById("commandAlertItems").textContent.includes("Contrôle navigateur")'));
     // Horloge de recette fixe pour vérifier le comportement pendant la plage active.
@@ -82,7 +122,30 @@ async function until(fn, timeout = 12000) {
     await until(() => run('navigator.serviceWorker.getRegistration().then(r => r.getNotifications()).then(n => n.some(x => x.tag === "jarvis-urgent" && !x.body.includes("Contrôle navigateur")))'));
     await run('document.querySelector("#commandAlertItems button").click(); true');
     await until(() => run('document.getElementById("commandAlertsStatus").textContent === "Aucune alerte non lue."'));
-    console.log('Chrome : modes portrait et paysage, fil urgent, notification sans détail, accusé de lecture.');
+    await run(`(() => {
+      const send = window.fetch.bind(window);
+      let polls = 0;
+      window.fetch = (url, options) => {
+        const path = new URL(url, location.href).pathname;
+        if (path === "/api/v1/chat") return Promise.resolve(Response.json({
+          reply:"Rapport lancé", session_id:"signature-fixture", steps:1,
+          reports:[{id:"signature-fixture",kind:"research"}]
+        }));
+        if (path === "/api/v1/reports/signature-fixture") return Promise.resolve(Response.json(
+          ++polls === 1 ? {state:"running",done:1,total:2} : {state:"done",reply:"Rapport de recette"}
+        ));
+        return send(url, options);
+      };
+      document.getElementById("commandCenter").close();
+      const input = document.getElementById("input");
+      input.value = "Lancer le rapport de recette";
+      input.dispatchEvent(new Event("input"));
+      document.getElementById("send").click();
+      return true;
+    })()`);
+    await until(() => run('document.getElementById("state").textContent === "MISSION EN COURS" && document.querySelector(".prog i")?.style.width === "50%"'));
+    await until(() => run('document.getElementById("state").textContent === "MISSION TERMINÉE"'));
+    console.log('Chrome : portrait et paysage, réacteur animé et fixe, état hors connexion, lecture WAV et sous-titres, alertes, progression et succès d’une mission.');
   } finally {
     wire?.close(); chrome?.kill(); api?.kill();
     await delay(300);
