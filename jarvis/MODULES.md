@@ -255,3 +255,7 @@ Grille mise à jour : **43 critères sur 75**, soit **57 %**. Il reste à valide
 - **JAR-011 · 60 % (3/5)** : annonce générique facultative avec une voix locale française en mode vocal au premier plan. La conduite, la nuit et un dialogue actif empêchent l'annonce. Le test vérifie la politique de sélection. La recette avec périphérique audio réel et la remise push entre appareils restent à faire.
 
 Grille mise à jour : **44 critères sur 75**, soit **59 %**. [API Ollama](https://docs.ollama.com/api/embed) · [Désactivation du cloud Ollama](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+
+## Plafonds fournisseurs et ventilation des coûts
+
+**JAR-014 · 60 % (3/5).** Les plafonds mensuels facultatifs par fournisseur sont appliqués dans la même transaction que le plafond global et le plafond des essais. Le tableau présente les montants par modèle, espace et type d'usage. La compatibilité avec les anciens registres et la concurrence sont vérifiées. La ventilation par mission métier individuelle et le contrôle de tous les appels réels restent ouverts. La grille globale reste à 44 sur 75.

@@ -104,3 +104,5 @@ Installer et configurer séparément un moteur Ollama local. Désactiver ses fon
 - `/contradictions` montre les valeurs actuelles et proposées. Utiliser `/adopter-fait ID` ou `/refuser-fait ID`.
 
 Dans **Commandes → Alertes**, l’option d’annonce vocale requiert une voix française locale installée sur l’appareil. Elle est désactivée par défaut. JARVIS annonce uniquement la présence d’une alerte urgente, en mode vocal au premier plan et lorsque le dialogue est au repos.
+
+Pour limiter un fournisseur, configurer côté serveur `JARVIS_PROVIDER_MONTHLY_LIMITS` avec un objet JSON tel que `{"openai":500,"anthropic":300}`. Les montants sont en centimes et ces plafonds s'ajoutent aux plafonds globaux de 20 € par mois et 2 € pour les tests. La configuration est persistée dans le registre. Une variable absente conserve la configuration enregistrée, et un objet vide retire les plafonds individuels. Le centre de commande présente les montants confirmés et réservés par modèle, par espace et par type d'usage.

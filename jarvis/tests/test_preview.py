@@ -27,7 +27,7 @@ class PreviewTest(unittest.TestCase):
                              lambda _, prompt: (prompt.upper(), 25))
                 other = Route("anthropic", "test-claude", frozenset({"personal"}), 50,
                               lambda _, prompt: (prompt.lower(), 20))
-                with make_server(0, "test-key", database, routes=[fake, other], embeddings=EmbeddingsFixture()) as server:
+                with make_server(0, "test-key", database, routes=[fake, other], embeddings=EmbeddingsFixture(), provider_limits={"openai": 200}) as server:
                     thread = threading.Thread(target=server.serve_forever)
                     thread.start()
                     try:
@@ -102,6 +102,10 @@ class PreviewTest(unittest.TestCase):
                 revised = json.loads(request(base, "/api/v1/chat", "/collaborer openai anthropic Vérifie ma demande"))
                 self.assertTrue(revised["reply"].startswith("Réponse relue."))
                 self.assertEqual(revised["model"], "test-claude")
+                ledger = json.loads(request(base, "/api/v1/budget"))
+                self.assertEqual(ledger["provider_limits"][0]["remaining_cents"], 125)
+                self.assertEqual({row["purpose"]: row["charged_cents"] for row in ledger["by_purpose"]},
+                                 {"dialogue": 25, "comparison": 45, "collaboration": 45})
                 proposed = json.loads(request(base, "/api/v1/chat", "/proposer-rappel 60 Valider"))
                 action_id = proposed["pending_actions"][0]["id"]
                 before = json.loads(request(base, "/api/v1/connectors/missions.list", ""))["items"]

@@ -17,11 +17,7 @@ class Budget:
 
     def __init__(self, path, *, provider_limits=None):
         self.path = path
-        if provider_limits is not None and (not isinstance(provider_limits, dict) or any(
-            provider not in {"openai", "anthropic", "gemini"} or type(amount) is not int
-            or not 1 <= amount <= self.MONTHLY_LIMIT for provider, amount in provider_limits.items()
-        )):
-            raise ValueError("Plafonds fournisseurs invalides")
+        self.validate_provider_limits(provider_limits)
         with self._connect() as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS ai_usage (
@@ -40,6 +36,14 @@ class Budget:
             if provider_limits is not None:
                 db.execute("DELETE FROM ai_provider_limit")
                 db.executemany("INSERT INTO ai_provider_limit VALUES (?, ?)", provider_limits.items())
+
+    @classmethod
+    def validate_provider_limits(cls, provider_limits):
+        if provider_limits is not None and (not isinstance(provider_limits, dict) or any(
+            provider not in {"openai", "anthropic", "gemini"} or type(amount) is not int
+            or not 1 <= amount <= cls.MONTHLY_LIMIT for provider, amount in provider_limits.items()
+        )):
+            raise ValueError("Plafonds fournisseurs invalides")
 
     @contextmanager
     def _connect(self):
@@ -163,6 +167,7 @@ def configured_provider_limits(config):
         limits = json.loads(raw)
     except ValueError:
         raise ValueError("Plafonds fournisseurs JSON invalides") from None
-    if not isinstance(limits, dict):
+    if limits is None:
         raise ValueError("Un objet JSON est requis pour les plafonds fournisseurs")
+    Budget.validate_provider_limits(limits)
     return limits
