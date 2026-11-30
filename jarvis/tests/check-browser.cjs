@@ -133,6 +133,24 @@ function audioFixture() {
       return true;
     })()`);
     await until(() => run('document.getElementById("commandHistory").textContent.includes("Contrôle navigateur")'));
+    const enrollment = await fetch(origin + "/api/v1/devices/enroll", {method:"POST",
+      headers:sharedHeaders, body:JSON.stringify({label:"Agent de recette Chrome"})});
+    assert.equal(enrollment.status, 201);
+    await run('document.getElementById("commandDevices").closest("details").open = true; document.getElementById("commandDevices").click(); true');
+    await until(() => run('document.getElementById("commandDeviceItems").textContent.includes("Agent de recette Chrome")'));
+    await run(`(() => {
+      const row = document.querySelector("#commandDeviceItems li");
+      const revoke = [...row.querySelectorAll("button")].find(button => button.textContent.includes("Révoquer"));
+      window.confirm = () => false;
+      revoke.click();
+      if (revoke.disabled) throw new Error("Une annulation ne doit pas déclencher la révocation");
+      window.confirm = () => true;
+      revoke.click();
+      return true;
+    })()`);
+    await until(() => run('document.getElementById("commandDeviceItems").textContent.includes("Inactif")'));
+    const devices = await fetch(origin + "/api/v1/devices", {headers:sharedHeaders});
+    assert.equal((await devices.json()).items[0].active, false);
     const addedElsewhere = await fetch(origin + "/api/v1/chat", {method:"POST", headers:sharedHeaders,
       body:JSON.stringify({message:"/rappel 0 Alerte ajoutée sur une autre session",session_id:sharedSession})});
     assert.equal(addedElsewhere.status, 200);
