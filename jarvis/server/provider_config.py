@@ -10,6 +10,13 @@ from .routing import Route
 KEYS = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY"}
 
 
+CONNECTORS = {
+    "openai": "openai.responses",
+    "anthropic": "anthropic.messages",
+    "gemini": "gemini.generate_content",
+}
+
+
 def price(input_rate, output_rate, provider, model, usage):
     fields = {
         "openai": ("input_tokens", "output_tokens"),
@@ -67,6 +74,6 @@ def configured_routes(config, *, make_adapter=adapter):
 
         invoke = make_adapter(provider, lambda key=key_name: config.get(key), charge,
                               max_output=entry.get("max_output", 512))
-        routes.append(Route(provider, model, frozenset({"personal"}), reserve, invoke))
+        routes.append(Route(provider, model, frozenset({"personal"}), reserve, invoke, connector=CONNECTORS[provider]))
         used.add(provider)
     return tuple(routes)

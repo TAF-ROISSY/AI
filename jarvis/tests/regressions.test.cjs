@@ -16,7 +16,7 @@ function worker(fetch) {
       addEventListener: (name, handler) => handlers.set(name, handler),
     },
     caches: {
-      keys: async () => ["jarvis-v27", "jarvis-v28", "another-app"],
+      keys: async () => ["jarvis-v28", "jarvis-v29", "another-app"],
       delete: async (name) => deleted.push(name),
       open: async () => ({ match: async () => fallback }),
     },
@@ -29,7 +29,7 @@ test("le cache hors ligne se limite à l'interface publique de JARVIS", async ()
   let activation;
   handlers.get("activate")({ waitUntil: (task) => { activation = task; } });
   await activation;
-  assert.deepEqual(deleted, ["jarvis-v27"]);
+  assert.deepEqual(deleted, ["jarvis-v28"]);
 
   function dispatch(path, headers = []) {
     let response;
@@ -314,10 +314,16 @@ test("le centre de commande montre les usages et les plafonds fournisseurs", () 
     by_purpose: [{realm: "work", purpose: "dialogue", charged_cents: 20, pending_cents: 10}],
     provider_limits: [{provider: "fixture", limit_cents: 100, remaining_cents: 60}],
     by_mission: [{mission_id: "fixture-ref", charged_cents: 45, pending_cents: 30}],
-    missions_truncated: true
+    missions_truncated: true,
+    by_connector: [
+      {connector: "openai.responses", charged_cents: 45, pending_cents: 30},
+      {connector: null, charged_cents: 20, pending_cents: 0}
+    ]
   });
   assert.match(lines[0], /Professionnel · Dialogue : 0,20\s*€ confirmé, 0,10\s*€ réservé/);
   assert.match(lines[2], /Mission fixture-ref : 0,45\s*€ confirmé, 0,30\s*€ réservé/);
   assert.match(lines[3], /25 missions/);
+  assert.match(lines[4], /Connecteur OpenAI Responses : 0,45\s*€ confirmé, 0,30\s*€ réservé/);
+  assert.match(lines[5], /Connecteur non renseigné/);
   assert.match(lines[1], /Plafond fixture : 0,60\s*€ disponibles sur 1,00\s*€/);
 });

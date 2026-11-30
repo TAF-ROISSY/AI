@@ -1279,7 +1279,16 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       && safe(item.charged_cents) && safe(item.pending_cents))
       .map((item) => `Mission ${item.mission_id} : ${eur.format(item.charged_cents / 100)} confirmé, ${eur.format(item.pending_cents / 100)} réservé`);
     if (data.missions_truncated === true) missionLines.push("Les 25 missions aux montants les plus élevés sont affichées.");
-    return [...scoped, ...limits, ...missionLines];
+    const connectors = Array.isArray(data.by_connector) ? data.by_connector : [];
+    const connectorLabels = {"openai.responses": "OpenAI Responses", "anthropic.messages": "Anthropic Messages",
+      "gemini.generate_content": "Gemini GenerateContent"};
+    const connectorLines = connectors.filter((item) => item && (item.connector === null || typeof item.connector === "string")
+      && safe(item.charged_cents) && safe(item.pending_cents))
+      .map((item) => {
+        const name = Object.hasOwn(connectorLabels, item.connector) ? connectorLabels[item.connector] : item.connector;
+        return `Connecteur ${name || "non renseigné"} : ${eur.format(item.charged_cents / 100)} confirmé, ${eur.format(item.pending_cents / 100)} réservé`;
+      });
+    return [...scoped, ...limits, ...missionLines, ...connectorLines];
   }
   function deviceLabels(items) {
     if (!Array.isArray(items)) throw new Error("Liste des appareils invalide");

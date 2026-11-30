@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import dataclass
-from typing import Callable, FrozenSet
+from typing import Callable, FrozenSet, Optional
 
 from .budget import BudgetExceeded
 
@@ -18,6 +18,7 @@ class Route:
     realms: FrozenSet[str]
     maximum_cents: int
     invoke: Callable
+    connector: Optional[str] = None
 
 
 def complete(routes, budget, request_id, realm, text, *, provider=None, is_test=False, purpose="dialogue", mission_id=None):
@@ -27,7 +28,7 @@ def complete(routes, budget, request_id, realm, text, *, provider=None, is_test=
             continue
         attempt = f"{request_id}:{index}"
         if not budget.reserve(attempt, route.maximum_cents, is_test=is_test, provider=route.provider, model=route.model,
-                              realm=realm, purpose=purpose, mission_id=mission_id):
+                              realm=realm, purpose=purpose, mission_id=mission_id, connector=route.connector):
             raise ValueError("Tentative déjà enregistrée")
         try:
             reply, charged = route.invoke(route.model, text)

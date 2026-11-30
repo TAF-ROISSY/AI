@@ -57,13 +57,19 @@ class BudgetTest(unittest.TestCase):
         with sqlite3.connect(self.path) as conn:
             conn.execute("ALTER TABLE ai_usage DROP COLUMN provider")
             conn.execute("ALTER TABLE ai_usage DROP COLUMN model")
+            conn.execute("ALTER TABLE ai_usage DROP COLUMN connector")
         budget = Budget(self.path)
         budget.reserve("legacy", 10)
-        budget.reserve("new", 20, provider="fixture", model="m1")
+        budget.reserve("new", 20, provider="fixture", model="m1", connector="fixture.text")
         budget.settle("new", 15)
         self.assertEqual(budget.overview()["by_model"], [
             {"provider": None, "model": None, "charged_cents": 0, "pending_cents": 10},
             {"provider": "fixture", "model": "m1", "charged_cents": 15, "pending_cents": 0},
+        ])
+
+        self.assertEqual(budget.overview()["by_connector"], [
+            {"connector": None, "charged_cents": 0, "pending_cents": 10},
+            {"connector": "fixture.text", "charged_cents": 15, "pending_cents": 0},
         ])
 
     def test_persistent_provider_limit_and_realm_breakdown_under_concurrency(self):

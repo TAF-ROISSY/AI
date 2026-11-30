@@ -31,6 +31,9 @@ class ProviderConfigTest(unittest.TestCase):
             budget = Budget(Path(directory) / "budget.db")
             self.assertEqual(complete(routes, budget, "id", "personal", "prompt", is_test=True)["reply"], "Réponse")
             self.assertEqual(budget.overview()["test_committed_cents"], 1)
+            self.assertEqual(budget.overview()["by_connector"], [
+                {"connector": "gemini.generate_content", "charged_cents": 1, "pending_cents": 0}
+            ])
             with self.assertRaises(BudgetExceeded):
                 complete(routes, budget, "next", "personal", "prompt", is_test=True)
         self.assertEqual(invocations, [("test-model", "prompt", "fixture")])

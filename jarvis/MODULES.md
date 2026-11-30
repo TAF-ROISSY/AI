@@ -140,7 +140,7 @@ Avancement du lot : **40 % (2/5)**. Le contrôle suppose des attributs de sessio
 - Restant : tableau complet, ventilation par connecteur et tableau complet. Le détail par modèle et mission locale ainsi que les alertes par seuil sont disponibles.
 - Restant : couverture de tous les appels réels et supervision de l'hôte.
 
-Avancement du lot : **60 % (3/5)**. Aucun appel payant utilisé pour la recette.
+Avancement du lot : **80 % (4/5)**. Aucun appel payant utilisé pour la recette.
 
 ## JAR-015 · Déploiement progressif
 
@@ -203,7 +203,7 @@ Les critères d'avancement restent à 41 sur 75. Le troisième passage ferme une
 | 006 | Le dialogue propose un rappel. Seule la confirmation authentifiée l’enregistre. Un deuxième appel est refusé. | Approbation et rapprochement des opérations externes. |
 | 008 | En-têtes de messages iCloud non lus, avec une boîte simulée ouverte en lecture seule. | Calendrier iCloud, brouillons et test du compte réel. |
 | 010 | Lancement d’un processus MCP local, initialisation et lecture des missions via son entrée et sa sortie standard. | Interopérabilité avec le client visé et configuration par compte. |
-| 014 | Détail par modèle des charges confirmées et des réservations affiché dans le centre de commande. | Agrégations par mission et connecteur et mesure de tous les appels réels. |
+| 014 | Charges et réservations par modèle, mission et connecteur IA. Alertes budgétaires dans le fil privé. | Rapprochement avec les relevés fournisseurs et supervision de l’hôte. |
 
 La grille demeure à 41 critères sur 75. L'autorisation de production est distincte de ces essais. Les paramètres [iCloud Mail](https://support.apple.com/en-us/102525) sont documentés par Apple.
 
@@ -258,6 +258,6 @@ Grille mise à jour : **44 critères sur 75**, soit **59 %**. [API Ollama](https
 
 ## Plafonds fournisseurs et ventilation des coûts
 
-**JAR-014 · 60 % (3/5).** Les plafonds mensuels facultatifs par fournisseur sont appliqués dans la même transaction que le plafond global et le plafond des essais. Le tableau présente les montants par modèle, espace et type d'usage. La compatibilité avec les anciens registres et la concurrence sont vérifiées. Le dialogue peut rattacher un appel, une comparaison ou une collaboration à une mission locale. La ventilation par connecteur et le contrôle de tous les appels réels restent ouverts. La grille globale reste à 44 sur 75.
+**JAR-014 · 80 % (4/5).** Le centre de commande présente les charges confirmées et les réservations par modèle, espace, type d’usage, mission locale et connecteur IA. Les tentatives incertaines restent réservées sur le connecteur d’origine lorsque le routeur se replie sur un autre. Le fil privé signale les seuils des budgets mensuel, d’essais et par fournisseur. Le rapprochement avec les relevés des comptes réels et la supervision de l’hôte restent ouverts.
 
-**Alertes JAR-014.** Le fil privé signale les seuils observés des budgets mensuel, d’essais et par fournisseur configuré. Les alertes lues ne sont pas recréées lors des consultations suivantes. Les contrôles de rapprochement avec les relevés fournisseurs et la ventilation par connecteur restent ouverts. La grille globale reste à 44 sur 75.
+Grille mise à jour : **45 critères sur 75**, soit **60 %**.

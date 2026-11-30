@@ -24,9 +24,9 @@ class PreviewTest(unittest.TestCase):
 
             def run(action):
                 fake = Route("openai", "test-model", frozenset({"personal"}), 50,
-                             lambda _, prompt: (prompt.upper(), 25))
+                             lambda _, prompt: (prompt.upper(), 25), connector="openai.responses")
                 other = Route("anthropic", "test-claude", frozenset({"personal"}), 50,
-                              lambda _, prompt: (prompt.lower(), 20))
+                              lambda _, prompt: (prompt.lower(), 20), connector="anthropic.messages")
                 with make_server(0, "test-key", database, routes=[fake, other], embeddings=EmbeddingsFixture(), provider_limits={"openai": 200}) as server:
                     thread = threading.Thread(target=server.serve_forever)
                     thread.start()
@@ -109,6 +109,10 @@ class PreviewTest(unittest.TestCase):
                 self.assertTrue(revised["reply"].startswith("Réponse relue."))
                 self.assertEqual(revised["model"], "test-claude")
                 ledger = json.loads(request(base, "/api/v1/budget"))
+                self.assertEqual(ledger["by_connector"], [
+                    {"connector": "anthropic.messages", "charged_cents": 40, "pending_cents": 0},
+                    {"connector": "openai.responses", "charged_cents": 75, "pending_cents": 0},
+                ])
                 self.assertEqual(ledger["provider_limits"][0]["remaining_cents"], 125)
                 self.assertEqual({row["purpose"]: row["charged_cents"] for row in ledger["by_purpose"]},
                                  {"dialogue": 25, "comparison": 45, "collaboration": 45})

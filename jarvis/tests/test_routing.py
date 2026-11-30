@@ -20,8 +20,8 @@ class RoutingTest(unittest.TestCase):
 
         routes = [
             Route("personal", "private", frozenset({"personal"}), 1, available),
-            Route("first", "one", frozenset({"work"}), 100, unavailable),
-            Route("second", "two", frozenset({"work"}), 100, available),
+            Route("first", "one", frozenset({"work"}), 100, unavailable, connector="fixture.one"),
+            Route("second", "two", frozenset({"work"}), 100, available, connector="fixture.two"),
         ]
         with TemporaryDirectory() as directory:
             budget = Budget(Path(directory) / "budget.sqlite")
@@ -29,6 +29,10 @@ class RoutingTest(unittest.TestCase):
             self.assertEqual(result["reply"], "BONJOUR")
             self.assertEqual(result["provider"], "second")
             self.assertEqual(calls, ["one", "two"])
+            self.assertEqual(budget.overview()["by_connector"], [
+                {"connector": "fixture.one", "charged_cents": 0, "pending_cents": 100},
+                {"connector": "fixture.two", "charged_cents": 50, "pending_cents": 0},
+            ])
             with self.assertRaises(BudgetExceeded):
                 budget.reserve("next", 51, is_test=True)
 

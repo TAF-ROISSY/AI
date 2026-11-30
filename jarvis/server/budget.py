@@ -33,7 +33,7 @@ class Budget:
                 )
             """)
             columns = {column[1] for column in db.execute("PRAGMA table_info(ai_usage)")}
-            for name in ("provider", "model", "realm", "purpose", "mission_id"):
+            for name in ("provider", "model", "realm", "purpose", "mission_id", "connector"):
                 if name not in columns:
                     db.execute(f"ALTER TABLE ai_usage ADD COLUMN {name} TEXT")
             db.execute("CREATE TABLE IF NOT EXISTS ai_provider_limit (provider TEXT PRIMARY KEY, monthly INTEGER NOT NULL)")
@@ -59,14 +59,14 @@ class Budget:
         finally:
             db.close()
 
-    def reserve(self, request_id, maximum, *, is_test=False, provider=None, model=None, realm=None, purpose=None, mission_id=None):
+    def reserve(self, request_id, maximum, *, is_test=False, provider=None, model=None, realm=None, purpose=None, mission_id=None, connector=None):
         """Réserver avant tout appel externe. False interdit un deuxième appel."""
         if not isinstance(request_id, str) or not request_id.strip():
             raise ValueError("Identifiant de requête manquant")
         if type(maximum) is not int or maximum <= 0:
             raise ValueError("Réservation positive en centimes requise")
         if any(value is not None and (not isinstance(value, str) or not 1 <= len(value) <= 128)
-               for value in (provider, model, purpose, mission_id)) or realm not in (None, "personal", "work"):
+               for value in (provider, model, purpose, mission_id, connector)) or realm not in (None, "personal", "work"):
             raise ValueError("Métadonnées budgétaires invalides")
         month = datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m")
         with self._connect() as db:
@@ -94,9 +94,9 @@ class Budget:
                 if testing + maximum > self.TEST_LIMIT:
                     raise BudgetExceeded("Plafond des premiers tests atteint")
             db.execute("""
-                INSERT INTO ai_usage (request_id,month,is_test,reserved,charged,provider,model,realm,purpose,mission_id)
-                VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)
-            """, (request_id, month, int(is_test), maximum, provider, model, realm, purpose, mission_id))
+                INSERT INTO ai_usage (request_id,month,is_test,reserved,charged,provider,model,realm,purpose,mission_id,connector)
+                VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)
+            """, (request_id, month, int(is_test), maximum, provider, model, realm, purpose, mission_id, connector))
         return True
 
     def overview(self, *, now=None):
@@ -126,6 +126,11 @@ class Budget:
                 FROM ai_usage WHERE month=? AND mission_id IS NOT NULL GROUP BY mission_id
                 ORDER BY paid + held DESC, mission_id LIMIT 26
             """, (month,)).fetchall()
+            by_connector = db.execute("""
+                SELECT connector, SUM(COALESCE(charged,0)),
+                       SUM(CASE WHEN charged IS NULL THEN reserved ELSE 0 END)
+                FROM ai_usage WHERE month=? GROUP BY connector ORDER BY connector
+            """, (month,)).fetchall()
             by_provider = db.execute("""
                 SELECT lim.provider,lim.monthly,COALESCE(SUM(COALESCE(u.charged,u.reserved)),0)
                 FROM ai_provider_limit lim LEFT JOIN ai_usage u ON u.provider=lim.provider AND u.month=?
@@ -145,6 +150,8 @@ class Budget:
             "by_mission": [{"mission_id": mission_id, "charged_cents": paid, "pending_cents": held}
                            for mission_id, paid, held in by_mission[:25]],
             "missions_truncated": len(by_mission) > 25,
+            "by_connector": [{"connector": connector, "charged_cents": paid, "pending_cents": held}
+                             for connector, paid, held in by_connector],
             "provider_limits": [{"provider": provider, "limit_cents": limit, "committed_cents": used,
                                  "remaining_cents": max(0, limit - used)}
                                 for provider, limit, used in by_provider],
