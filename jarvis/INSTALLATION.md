@@ -149,3 +149,13 @@ python3 -m jarvis.server.encrypted_backup restore memory.enc restored.sqlite --k
 ```
 
 Le chiffrement AES-256-GCM authentifie la copie. La restauration publie la base après authentification et contrôle SQLite. Les instantanés transitoires en clair sont traités dans un dossier privé sur le volume de destination. Pour la mémoire réelle, utiliser un volume chiffré et tester la restauration de la clé de secours hors du dépôt.
+
+### Récupérer une action après un arrêt brutal
+
+Si une action reste `running`, vérifier que le processus qui l’exécutait est arrêté. Depuis le compte de service JARVIS, marquer cette action comme incertaine par sa référence :
+
+```sh
+python3 -m jarvis.server.recover_approval --database /chemin/prive/jarvis.sqlite --action REFERENCE --executor-stopped
+```
+
+La commande ne relance aucune opération et ne traite que l’état `running`. Chercher ensuite le résultat côté connecteur. Le propriétaire peut consigner la vérification avec `POST /api/v1/actions/REFERENCE/reconcile`, en transmettant `happened` (booléen) et `evidence` (référence vérifiable).

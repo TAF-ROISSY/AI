@@ -289,3 +289,5 @@ Après sélection d’un fil serveur, son historique ouvert dans le centre de co
 **JAR-008 · Briefing exécutif.** Le bouton du centre de commande déclenche directement le briefing et présente la réponse dans le dialogue, avec lecture à la demande ou en mode vocal. La recette Chrome valide le parcours et la lecture WAV sur une réponse locale. La vérification Outlook, iCloud et To Do sur les comptes réels reste à effectuer.
 
 **JAR-006 · Suivi des approbations.** L’API réservée au propriétaire liste les actions non résolues sans exposer leur contenu. Un résultat incertain peut être rapproché avec une référence vérifiée. Le test HTTP vérifie l’accès, le refus d’un deuxième rapprochement et l’absence de réexécution. Les opérations externes réelles et la récupération après arrêt brutal restent ouvertes.
+
+**JAR-006 · Arrêt brutal.** La commande de reprise marque une action interrompue comme incertaine après confirmation de l’arrêt de son processus. La recette tue un processus de test au milieu du parcours, vérifie la récupération et confirme qu’aucune seconde exécution n’est déclenchée. Le raccordement des opérations externes réelles reste ouvert.

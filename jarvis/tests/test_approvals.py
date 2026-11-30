@@ -97,3 +97,39 @@ class ApprovalsTest(unittest.TestCase):
                     finally:
                         server.shutdown()
                         thread.join()
+
+    def test_interrupted_process_is_recoverable_without_replay(self):
+        import subprocess
+        import sys
+
+        with TemporaryDirectory() as directory:
+            database = Path(directory) / "db.sqlite"
+            run = Mock()
+            identity, rights = {"iss": "issuer", "sub": "me"}, {"draft"}
+            store = Approvals(database, Owner("issuer", "me"),
+                              Connectors({"draft.prepare": Operation("draft", run)}, Mock()))
+            action = store.propose(identity, "draft.prepare", {}, 100, permissions=rights)
+            crashed = subprocess.run([sys.executable, "-B", "-c", """
+import os
+import sys
+from jarvis.server.approvals import Approvals
+from jarvis.server.connectors import Connectors, Operation
+from jarvis.server.owner import Owner
+
+registry = Connectors({"draft.prepare": Operation("draft", lambda _: os._exit(37))}, lambda *_: None)
+store = Approvals(sys.argv[1], Owner("issuer", "me"), registry)
+store.approve({"iss": "issuer", "sub": "me"}, sys.argv[2], 1, permissions={"draft"})
+""", str(database), action], timeout=5)
+            self.assertEqual(crashed.returncode, 37)
+            self.assertEqual(store.get(identity, action)["state"], "running")
+            command = [sys.executable, "-B", "-m", "jarvis.server.recover_approval",
+                       "--database", str(database), "--action", action]
+            missing_confirmation = subprocess.run(command, capture_output=True, timeout=5)
+            self.assertEqual(missing_confirmation.returncode, 2)
+            recovered = subprocess.run([*command, "--executor-stopped"], capture_output=True, timeout=5)
+            self.assertEqual(recovered.returncode, 0, recovered.stderr)
+            self.assertEqual(store.get(identity, action)["state"], "uncertain")
+            with self.assertRaises(ValueError):
+                store.approve(identity, action, 2, permissions=rights)
+            self.assertTrue(store.reconcile(identity, action, happened=False, evidence="Journal contrôlé"))
+            run.assert_not_called()
