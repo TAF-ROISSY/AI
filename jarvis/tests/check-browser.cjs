@@ -81,6 +81,7 @@ function audioFixture() {
       headers:{'Content-Type':'application/json','X-Jarvis-Key':'browser-fixture-local'},
       body:JSON.stringify({message:'/rappel-urgent 0 Contrôle navigateur'})});
     assert.equal(response.status, 200);
+    const sharedSession = (await response.json()).session_id;
     for (const [width, height] of [[390,844],[1024,768]]) {
       await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
       const layout = await run('(() => { const a = document.getElementById("app"); return [a.scrollWidth, innerWidth, getComputedStyle(a).display]; })()');
@@ -125,11 +126,19 @@ function audioFixture() {
     await run('document.querySelector("#commandAlertItems button").click(); true');
     await until(() => run('document.getElementById("commandAlertsStatus").textContent === "Aucune alerte non lue."'));
     const sharedHeaders = {"Content-Type":"application/json","X-Jarvis-Key":"browser-fixture-local"};
+    await run(`(() => {
+      localStorage.setItem("jarvis.session", ${JSON.stringify(sharedSession)});
+      document.getElementById("commandHistory").closest("details").open = true;
+      document.getElementById("commandSync").click();
+      return true;
+    })()`);
+    await until(() => run('document.getElementById("commandHistory").textContent.includes("Contrôle navigateur")'));
     const addedElsewhere = await fetch(origin + "/api/v1/chat", {method:"POST", headers:sharedHeaders,
-      body:JSON.stringify({message:"/rappel 0 Alerte ajoutée sur une autre session"})});
+      body:JSON.stringify({message:"/rappel 0 Alerte ajoutée sur une autre session",session_id:sharedSession})});
     assert.equal(addedElsewhere.status, 200);
     await run('dispatchEvent(new Event("online")); true');
     await until(() => run('document.getElementById("commandAlertItems").textContent.includes("Alerte ajoutée sur une autre session")'));
+    await until(() => run('document.getElementById("commandHistory").textContent.includes("Alerte ajoutée sur une autre session")'));
 
     await run(`(() => {
       const send = window.fetch.bind(window);

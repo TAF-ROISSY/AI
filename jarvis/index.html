@@ -1307,7 +1307,9 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   }
   const commandCenter = $("commandCenter");
   const commandHistory = $("commandHistory");
+  let syncedCommandSession = null;
   $("openCommand").onclick = () => {
+    syncedCommandSession = null;
     commandHistory.replaceChildren();
     const messages = [...feed.querySelectorAll(".me")].slice(-10);
     if (!messages.length) {
@@ -1339,13 +1341,15 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     $("commandModel").textContent = $("modelInfo").textContent || "Aucun modèle utilisé dans ce fil.";
     commandCenter.showModal();
   };
-  $("commandSync").onclick = async () => {
+  async function refreshCommandHistory(background = false) {
     const button = $("commandSync"), status = $("commandSyncStatus");
+    if (button.disabled) return;
     const session = store.get("session");
     if (!session || !cfg().url || !cfg().key) { status.textContent = "Aucun fil serveur sélectionné."; return; }
     button.disabled = true;
     try {
       const data = await api(`/api/v1/sessions/${encodeURIComponent(session)}`);
+      if (!commandCenter.open || session !== store.get("session")) return;
       const items = data.items;
       if (!Array.isArray(items)) throw new Error("Historique indisponible");
       commandHistory.replaceChildren();
@@ -1354,13 +1358,24 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
         li.textContent = `${turn.message} — ${turn.reply}`;
         commandHistory.append(li);
       }
-      status.textContent = items.length ? "Fil chargé." : "Aucun message retrouvé.";
+      syncedCommandSession = session;
+      status.textContent = items.length ? "Fil synchronisé." : "Aucun message retrouvé.";
     } catch {
-      status.textContent = "L’historique est indisponible sur ce serveur.";
+      if (!background) status.textContent = "L’historique est indisponible sur ce serveur.";
     } finally {
       button.disabled = false;
     }
-  };
+  }
+  $("commandSync").onclick = () => refreshCommandHistory();
+  function refreshOpenHistory() {
+    if (navigator.onLine && !document.hidden && commandCenter.open && syncedCommandSession
+        && syncedCommandSession === store.get("session") && commandHistory.closest("details").open) {
+      refreshCommandHistory(true);
+    }
+  }
+  document.addEventListener("visibilitychange", refreshOpenHistory);
+  addEventListener("online", refreshOpenHistory);
+  setInterval(refreshOpenHistory, 15000);
   function browserAlertIds(items, seen, hour, mode) {
     if (hour >= 23 || hour < 7 || mode === "drive" || !Array.isArray(items)) return [];
     return [...new Set(items.slice(0, 25).filter((item) => item && item.priority === 1
@@ -1640,7 +1655,10 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
         action.className = "btn";
         action.textContent = turn.title;
         action.onclick = () => {
-          if (busy) { status.textContent = "Attends la fin de la réponse."; return; }
+          if (busy || $("commandSync").disabled) {
+            status.textContent = "Attends la fin de l’opération en cours.";
+            return;
+          }
           if (store.get("session") !== turn.session_id) {
             stopVoice(); handsFree = false;
             if (recState) cancelRecording();
@@ -1649,6 +1667,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
             app.classList.remove("chat"); app.classList.add("idle");
           }
           store.set("session", turn.session_id);
+          syncedCommandSession = null;
           $("commandSync").click();
         };
         row.append(action);

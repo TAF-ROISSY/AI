@@ -277,3 +277,5 @@ Grille mise à jour : **45 critères sur 75**, soit **60 %**.
 **JAR-002 · Missions partagées.** Le centre de commande lit les missions sur le serveur autorisé, avec leur état et leur référence. La liste se réactualise tant qu’elle reste visible et revient à jour au retour de la connexion. La recette HTTP consulte depuis une deuxième session une mission créée par la première et vérifie le refus sans authentification. La synchronisation complète et la recette sur plusieurs appareils restent à valider.
 
 Le fil d’alertes ouvert se rafraîchit également au retour de la connexion ou de l’onglet et toutes les quinze secondes en premier plan. La mise à jour conserve le contrôle de lecture pendant son utilisation. La recette Chrome vérifie l’arrivée d’une alerte ajoutée via une autre requête HTTP.
+
+Après sélection d’un fil serveur, son historique ouvert dans le centre de commande se rafraîchit lui aussi en premier plan. Une réponse arrivée après un changement de conversation n’est pas appliquée au nouveau fil. Le test Chrome ajoute un tour au même fil par une deuxième requête HTTP et vérifie que l’historique le retrouve.
