@@ -138,3 +138,14 @@ Le diagnostic vérifie en lecture seule l’intégrité SQLite et la présence d
 Pour la surveillance périodique, lancer la même commande avec `--publish` depuis un superviseur sur l’hôte, sous le compte de service JARVIS. Une fréquence de cinq minutes est un point de départ. Le rapport reste disponible à chaque exécution. Le fil privé reçoit une alerte quand la liste des contrôles en échec change, puis une alerte de rétablissement. Les exécutions répétées à état identique ne créent pas de doublon. Si SQLite est indisponible, le superviseur doit relever le rapport et le code d’échec, puisque le fil privé est stocké dans cette base.
 
 Pour rejouer automatiquement l’exercice sur la révision Git courante, lancer `python3 -B -m jarvis.tests.check_restored` après commit. L’exercice construit l’archive de `HEAD`, sauvegarde une base fictive pendant que le serveur répond, démarre un serveur depuis l’archive restaurée et vérifie l’isolement de la source, de la sauvegarde et de la copie. Le workflow GitHub Linux exécute la même commande. Utiliser l’exercice manuel ci-dessus pour une archive AWS précédente et une sauvegarde compatible.
+
+### Sauvegarde chiffrée de la mémoire
+
+Installer `jarvis/requirements-backup.txt` dans l’environnement Python de recette. Fournir un fichier privé contenant exactement 32 octets aléatoires, géré séparément de la sauvegarde. Les chemins de sortie doivent être nouveaux.
+
+```sh
+python3 -m jarvis.server.encrypted_backup create memory.sqlite memory.enc --key-file /chemin/prive/cle.bin
+python3 -m jarvis.server.encrypted_backup restore memory.enc restored.sqlite --key-file /chemin/prive/cle.bin
+```
+
+Le chiffrement AES-256-GCM authentifie la copie. La restauration publie la base après authentification et contrôle SQLite. Les instantanés transitoires en clair sont traités dans un dossier privé sur le volume de destination. Pour la mémoire réelle, utiliser un volume chiffré et tester la restauration de la clé de secours hors du dépôt.
