@@ -27,8 +27,8 @@ chat() {
 
 chat '{"message":"/noter notefixtureavant"}' |
   python3 -c 'import json, sys; sys.exit(json.load(sys.stdin)["reply"] != "Note enregistrée.")'
-sudo -u jarvis-staging /usr/bin/python3 -B -m jarvis.server.backup \
-  /var/lib/jarvis-staging/jarvis.sqlite /var/lib/jarvis-staging/drill.sqlite
+(cd /opt/jarvis-staging && sudo -u jarvis-staging /usr/bin/python3 -B -m jarvis.server.backup \
+  /var/lib/jarvis-staging/jarvis.sqlite /var/lib/jarvis-staging/drill.sqlite)
 sudo install -m 0600 -o "$(id -un)" /var/lib/jarvis-staging/drill.sqlite "$scratch/backup.sqlite"
 chat '{"message":"/noter notefixtureapres"}' |
   python3 -c 'import json, sys; sys.exit(json.load(sys.stdin)["reply"] != "Note enregistrée.")'
