@@ -263,3 +263,5 @@ Grille mise à jour : **44 critères sur 75**, soit **59 %**. [API Ollama](https
 Grille mise à jour : **45 critères sur 75**, soit **60 %**.
 
 **Rapprochement JAR-014.** La commande locale compare un relevé mensuel normalisé au registre SQLite en lecture seule et signale les différences, les réservations en attente et les relevés manquants. Le test utilise un relevé fictif. La supervision de l’hôte et le contrôle sur des relevés réels restent à valider. La grille reste à 45 sur 75.
+
+**Supervision JAR-014.** Le diagnostic local vérifie SQLite, l’espace disque, le service de boucle locale et les dépendances facultatives sélectionnées. Le résultat est exploitable par un superviseur. Le déclenchement périodique sur l’hôte permanent et le rapprochement sur relevés réels restent à valider. La grille reste à 45 sur 75.

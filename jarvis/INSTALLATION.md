@@ -126,3 +126,11 @@ python3 -m jarvis.server.reconcile_budget --database /chemin/prive/jarvis.sqlite
 ```
 
 La commande lit la base sans la modifier. Le rapport distingue l’écart entre relevé et registre, les réservations non résolues, les montants historiques sans attribution et les fournisseurs sans relevé. Codes de sortie 0 pour un rapprochement sans écart ni réserve, 1 pour un écart ou un relevé incomplet, 2 pour une erreur d’entrée ou de lecture. Les totaux concordants ne prouvent pas la correspondance de chaque appel. Des écarts peuvent subsister, notamment à cause de l’arrondi par appel dans JARVIS.
+
+### Vérifier l’hôte JARVIS
+
+```sh
+python3 -m jarvis.server.host_check --database /chemin/prive/jarvis.sqlite --port 8765
+```
+
+Le diagnostic vérifie en lecture seule l’intégrité SQLite et la présence des tables de budget et de missions. Il mesure l’espace libre sur le volume de la base (minimum configurable, 128 Mio par défaut) et, si un port est fourni, interroge `/health` sur la boucle locale. Ajouter `--require-push` ou `--require-calendar` pour contrôler la présence des modules Python facultatifs. Le rapport JSON sort avec le code 0 si tous les contrôles demandés réussissent, 1 si un contrôle échoue, et 2 si les arguments sont invalides. Ces vérifications couvrent la santé locale. Elles ne mesurent pas la disponibilité des comptes distants, la fraîcheur des sauvegardes ni la livraison des notifications.
