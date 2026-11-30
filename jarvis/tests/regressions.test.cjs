@@ -16,7 +16,7 @@ function worker(fetch) {
       addEventListener: (name, handler) => handlers.set(name, handler),
     },
     caches: {
-      keys: async () => ["jarvis-v33", "jarvis-v34", "another-app"],
+      keys: async () => ["jarvis-v34", "jarvis-v35", "another-app"],
       delete: async (name) => deleted.push(name),
       open: async () => ({ match: async () => fallback }),
     },
@@ -29,7 +29,7 @@ test("le cache hors ligne se limite à l'interface publique de JARVIS", async ()
   let activation;
   handlers.get("activate")({ waitUntil: (task) => { activation = task; } });
   await activation;
-  assert.deepEqual(deleted, ["jarvis-v33"]);
+  assert.deepEqual(deleted, ["jarvis-v34"]);
 
   function dispatch(path, headers = []) {
     let response;
@@ -343,4 +343,24 @@ test("le clavier du réacteur ignore les répétitions sans faire défiler la pa
   press("Tab", false);
   assert.equal(activations, 2);
   assert.equal(prevented, 3);
+});
+
+test("le centre de commande déclenche le briefing et préserve une demande en cours", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf('  $("commandBriefing").onclick');
+  const end = source.indexOf('  $("commandConnections").onclick', start);
+  const elements = {commandBriefing: {}, commandStatus: {}};
+  const calls = [];
+  const scope = vm.createContext({
+    $: (id) => elements[id], busy: true,
+    commandCenter: {close: () => calls.push("close")},
+    ask: (message) => calls.push(message),
+  });
+  vm.runInContext(source.slice(start, end), scope);
+  elements.commandBriefing.onclick();
+  assert.equal(calls.length, 0);
+  assert.match(elements.commandStatus.textContent, /réponse en cours/);
+  scope.busy = false;
+  elements.commandBriefing.onclick();
+  assert.deepEqual(calls, ["close", "/briefing"]);
 });

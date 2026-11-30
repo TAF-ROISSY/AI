@@ -44,9 +44,13 @@ function audioFixture() {
     chrome = spawn(chromeBinary, [
       '--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking',
       '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--remote-debugging-port=0', '--user-data-dir=' + join(dir, 'chrome'), 'about:blank'
-    ], {stdio: 'ignore'});
+    ], {stdio: ['ignore', 'ignore', 'pipe']});
+    let chromeErrors = "";
+    chrome.stderr.on("data", chunk => { chromeErrors = (chromeErrors + chunk).slice(-2000); });
     chrome.on('error', error => { console.error(error.message); });
-    const port = (await until(() => readFile(join(dir, 'chrome', 'DevToolsActivePort'), 'utf8'))).split('\n')[0];
+    const portFile = await until(() => readFile(join(dir, "chrome", "DevToolsActivePort"), "utf8"), 45000)
+      .catch(() => { throw new Error("Démarrage de Chrome impossible. " + chromeErrors); });
+    const port = portFile.split("\n")[0];
     const pages = await (await fetch('http://127.0.0.1:' + port + '/json')).json();
     wire = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
     await new Promise((resolve, reject) => {
@@ -164,6 +168,11 @@ function audioFixture() {
     await until(() => run('document.getElementById("commandAlertItems").textContent.includes("Alerte ajoutée sur une autre session")'));
     await until(() => run('document.getElementById("commandHistory").textContent.includes("Alerte ajoutée sur une autre session")'));
 
+    await run('document.getElementById("commandBriefing").click(); true');
+    await until(() => run('document.getElementById("feed").textContent.includes("Aucun compte de briefing configuré.")'));
+    await run('document.querySelector("#feed .speak").click(); true');
+    await until(() => run('document.getElementById("state").textContent === "RÉPONSE" && document.getElementById("caption").textContent.includes("briefing")'));
+    await until(() => run('document.getElementById("state").textContent === "PRÊT"'));
     await run(`(() => {
       const send = window.fetch.bind(window);
       let polls = 0;
@@ -178,7 +187,6 @@ function audioFixture() {
         ));
         return send(url, options);
       };
-      document.getElementById("commandCenter").close();
       const input = document.getElementById("input");
       input.value = "Lancer le rapport de recette";
       input.dispatchEvent(new Event("input"));

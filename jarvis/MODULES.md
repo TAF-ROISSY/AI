@@ -285,3 +285,5 @@ Après sélection d’un fil serveur, son historique ouvert dans le centre de co
 **JAR-002 et JAR-009 · Enrôlement propriétaire.** Le centre de commande crée un jeton d’agent, l’affiche une fois et l’efface à la demande ou à la fermeture. Le navigateur ne le conserve pas dans son stockage local. Les lectures de supervision utilisent uniquement l’accès JARVIS. La recette Chrome couvre l’enrôlement puis la révocation.
 
 **JAR-005 · Sauvegarde chiffrée.** La commande locale crée une copie SQLite authentifiée et la restaure vers un nouveau fichier. Le test vérifie la récupération d’une note et le rejet d’une mauvaise clé, d’une archive modifiée et d’un chemin de sortie existant. La gestion de la clé de secours et la recette de restauration sur l’hôte privé restent à valider.
+
+**JAR-008 · Briefing exécutif.** Le bouton du centre de commande déclenche directement le briefing et présente la réponse dans le dialogue, avec lecture à la demande ou en mode vocal. La recette Chrome valide le parcours et la lecture WAV sur une réponse locale. La vérification Outlook, iCloud et To Do sur les comptes réels reste à effectuer.

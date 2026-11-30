@@ -224,7 +224,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <button class="btn" data-prompt="Quelles sont mes tâches prioritaires ?">Tâches</button>
     <button class="btn" data-prompt="Quels sont mes prochains rendez-vous ?">Calendrier</button>
     <button class="btn" data-prompt="Quels sont mes mails urgents ?">Messagerie</button>
-    <button class="btn" data-prompt="/briefing">Briefing</button>
+    <button class="btn" id="commandBriefing">Briefing</button>
     <button class="btn" id="commandConnections">Applications et réglages</button>
     <button class="btn" id="commandConversation">Conversation en cours</button>
   </div>
@@ -839,7 +839,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     add(el("me", esc(text)));
     input.value = ""; autosize();
     try {
-      const data = await api("/api/v1/chat", { method: "POST", body: {
+      const data = await api("/api/v1/chat", { method: "POST", withConnectors: text !== "/briefing", body: {
         message: text, session_id: store.get("session") || undefined, mode: fromVoice ? "voice" : "text",
         personal_context: convMode === "drive" ? undefined : personalContext(text) } });
       store.set("session", data.session_id);
@@ -1842,6 +1842,14 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     } finally {
       button.disabled = false;
     }
+  };
+  $("commandBriefing").onclick = () => {
+    if (busy) {
+      $("commandStatus").textContent = "Attends la fin de la réponse en cours.";
+      return;
+    }
+    commandCenter.close();
+    ask("/briefing");
   };
   $("commandConnections").onclick = () => { commandCenter.close(); openSettings(); };
   $("commandConversation").onclick = () => { commandCenter.close(); input.focus(); };
