@@ -309,3 +309,5 @@ Après sélection d’un fil serveur, son historique ouvert dans le centre de co
 **JAR-010 et JAR-013 · Gestion des accès REST.** Le propriétaire peut lister les références des jetons limités actifs et retirer un accès par référence, sans récupérer le secret. La recette vérifie qu’un client limité ne voit pas la liste et que son jeton est refusé après révocation.
 
 **JAR-012 · Collecte de mesures.** Un collecteur archive la révision Git, relance cette archive avec des données fictives et mesure trois parcours HTTP locaux. Le rapport contient l’empreinte et la liste des fichiers modifiés et peut alimenter la comparaison de recette. L’exécution isolée des propositions et l’activation sous validation restent ouvertes.
+
+**JAR-012 · Mesures indépendantes.** Le collecteur de confiance garde les mesures et la décision hors du processus candidat. Il démarre le serveur de l’archive avec une clé fictive et vérifie lui-même les réponses de boucle locale. Les trois parcours ont réussi avec l’archive réelle. L’isolation système des propositions non approuvées reste ouverte.

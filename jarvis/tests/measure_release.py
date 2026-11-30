@@ -1,57 +1,75 @@
 """Mesure une archive Git JARVIS avec des parcours HTTP locaux et sans service payant."""
 
 import argparse
+from contextlib import closing
+from http.client import HTTPConnection
 import json
+import os
 from pathlib import Path
+import re
+import selectors
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-import threading
 from time import perf_counter_ns
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
 
-from jarvis.server.preview import make_server
-from jarvis.server.rollback import prepare
 from jarvis.server.missions import Missions
+from jarvis.server.rollback import prepare
+
+FIXTURE_KEY = "local-release-measurement"
 
 
-def measure(database):
-    key = "local-release-measurement"
-    with make_server(0, key, database) as server:
-        thread = threading.Thread(target=server.serve_forever)
-        thread.start()
+def measure(port):
+    scenarios = {}
+    outcomes = {}
+    for name, path, headers, code in (
+        ("service", "/health", {}, 200),
+        ("budget_owner", "/api/v1/budget", {"X-Jarvis-Key": FIXTURE_KEY}, 200),
+        ("budget_without_key", "/api/v1/budget", {}, 401),
+    ):
+        start = perf_counter_ns()
+        with closing(HTTPConnection("127.0.0.1", port, timeout=3)) as connection:
+            connection.request("GET", path, headers=headers)
+            response = connection.getresponse()
+            raw = response.read(65537)
+        elapsed = (perf_counter_ns() - start + 999_999) // 1_000_000
+        scenarios[name] = {"latency_ms": elapsed, "cost_cents": 0}
+        data = json.loads(raw) if len(raw) <= 65536 else None
+        valid = response.status == code and isinstance(data, dict)
+        if valid and name == "service":
+            valid = isinstance(data.get("version"), str) and bool(data["version"])
+        elif valid and name == "budget_owner":
+            valid = data.get("monthly_remaining_cents") == 2000
+        elif valid and name == "budget_without_key":
+            valid = set(data) == {"detail"}
+        outcomes[name] = valid
+    return {"tests_passed": outcomes["service"] and outcomes["budget_owner"],
+            "security_passed": outcomes["budget_without_key"], "scenarios": scenarios}
+
+
+def measure_extracted(extracted, home):
+    with subprocess.Popen(
+        [sys.executable, "-E", "-B", "-m", "jarvis.server.preview", "--port", "0", "--database", "memory.sqlite"],
+        cwd=extracted, env={"JARVIS_PREVIEW_KEY": FIXTURE_KEY, "HOME": str(home)},
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+    ) as server:
         try:
-            base = f"http://127.0.0.1:{server.server_port}"
-            scenarios = {}
-            outcomes = {}
-            for name, path, headers, code in (
-                ("service", "/health", {}, 200),
-                ("budget_owner", "/api/v1/budget", {"X-Jarvis-Key": key}, 200),
-                ("budget_without_key", "/api/v1/budget", {}, 401),
-            ):
-                start = perf_counter_ns()
-                try:
-                    with urlopen(Request(base + path, headers=headers), timeout=3) as response:
-                        status, data = response.status, json.load(response)
-                except HTTPError as error:
-                    with error:
-                        status, data = error.code, json.load(error)
-                elapsed = (perf_counter_ns() - start + 999_999) // 1_000_000
-                scenarios[name] = {"latency_ms": elapsed, "cost_cents": 0}
-                valid = status == code and isinstance(data, dict)
-                if valid and name == "service":
-                    valid = isinstance(data.get("version"), str) and bool(data["version"])
-                elif valid and name == "budget_owner":
-                    valid = data.get("monthly_remaining_cents") == 2000
-                elif valid and name == "budget_without_key":
-                    valid = set(data) == {"detail"}
-                outcomes[name] = valid
-            return {"tests_passed": outcomes["service"] and outcomes["budget_owner"],
-                    "security_passed": outcomes["budget_without_key"], "scenarios": scenarios}
+            with selectors.DefaultSelector() as selector:
+                selector.register(server.stdout, selectors.EVENT_READ)
+                if not selector.select(timeout=10):
+                    raise ValueError("Le serveur de recette n’a pas annoncé son adresse")
+                startup = os.read(server.stdout.fileno(), 512)
+            match = re.fullmatch(rb"http://127\.0\.0\.1:([0-9]{1,5})/jarvis/\r?\n", startup)
+            if not match or not 1 <= int(match[1]) <= 65535:
+                raise ValueError("Adresse de recette invalide")
+            return measure(int(match[1]))
         finally:
-            server.shutdown()
-            thread.join()
+            if server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    server.kill()
 
 
 def collect(archive, reference):
@@ -69,11 +87,9 @@ def collect(archive, reference):
         Missions(fixture)
         extracted = root / "release"
         prepare(archive, digest, fixture, extracted)
-        raw = subprocess.check_output(
-            [sys.executable, "-E", "-B", "-m", "jarvis.tests.measure_release", "--measure"],
-            cwd=extracted, timeout=30,
-        )
-    result = json.loads(raw)
+        home = root / "home"
+        home.mkdir()
+        result = measure_extracted(extracted, home)
     return {**result, "artifact_sha256": digest,
             "changed_files": changes.decode().strip("\0").split("\0") if changes else []}
 
@@ -82,16 +98,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=lambda name: Path(name).resolve())
     parser.add_argument("--reference", help="Empreinte Git complète de la référence de comparaison")
-    parser.add_argument("--measure", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.measure:
-        report = measure(Path("memory.sqlite"))
-    else:
-        if not args.archive or not args.reference or len(args.reference) != 40 or any(
-            char not in "0123456789abcdef" for char in args.reference
-        ):
-            parser.error("Une archive de sortie et une empreinte Git complète sont requises")
+    if not args.archive or not args.reference or len(args.reference) != 40 or any(
+        char not in "0123456789abcdef" for char in args.reference
+    ):
+        parser.error("Une archive de sortie et une empreinte Git complète sont requises")
+    try:
         report = collect(args.archive, args.reference)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        parser.error(str(error))
     print(json.dumps(report, ensure_ascii=False))
     return 0 if report["tests_passed"] and report["security_passed"] else 1
 

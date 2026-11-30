@@ -183,3 +183,5 @@ python3 -B -m jarvis.tests.measure_release --reference EMPREINTE_GIT --archive /
 ```
 
 Le JSON est compatible avec `jarvis.server.review_release`. Pour comparer deux révisions, utiliser le même lot de scénarios et le même hôte. Ces mesures concernent trois parcours locaux et leur coût est nul. Le dossier temporaire isole la base de recette. Pour un candidat non approuvé, exécuter la revue dans l’environnement isolé prévu et sans secrets.
+
+Exécuter le collecteur depuis un checkout de confiance. Il lance le serveur de l’archive dans un processus distinct, avec un dossier utilisateur temporaire et une clé fictive. Le collecteur calcule les résultats à partir des réponses HTTP de boucle locale. Ces précautions écartent les secrets hérités par variables d’environnement et ne constituent pas une isolation système. Réserver les candidats non approuvés à un environnement jetable sans secrets ni accès réseau extérieur.
