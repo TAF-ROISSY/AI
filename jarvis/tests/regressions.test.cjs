@@ -16,7 +16,7 @@ function worker(fetch) {
       addEventListener: (name, handler) => handlers.set(name, handler),
     },
     caches: {
-      keys: async () => ["jarvis-v24", "jarvis-v25", "another-app"],
+      keys: async () => ["jarvis-v25", "jarvis-v26", "another-app"],
       delete: async (name) => deleted.push(name),
       open: async () => ({ match: async () => fallback }),
     },
@@ -29,7 +29,7 @@ test("le cache hors ligne se limite à l'interface publique de JARVIS", async ()
   let activation;
   handlers.get("activate")({ waitUntil: (task) => { activation = task; } });
   await activation;
-  assert.deepEqual(deleted, ["jarvis-v24"]);
+  assert.deepEqual(deleted, ["jarvis-v25"]);
 
   function dispatch(path, headers = []) {
     let response;
@@ -292,4 +292,15 @@ test("le service worker traite seulement le signal Web Push générique", async 
   assert.equal(calls.length, 1);
   assert.equal(calls[0][1].tag, "jarvis-urgent");
   assert.equal(calls[0][1].silent, true);
+});
+
+test("l’annonce vocale exige le premier plan et un dialogue disponible", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf("  function voiceAlertEligible(");
+  const scope = vm.createContext({});
+  vm.runInContext(source.slice(start, source.indexOf("  let checkingVoiceAlerts", start)), scope);
+  assert.equal(scope.voiceAlertEligible(10, "voice", true, true), true);
+  for (const settings of [[23,"voice",true,true], [12,"drive",true,true], [12,"voice",false,true], [12,"voice",true,false]]) {
+    assert.equal(scope.voiceAlertEligible(...settings), false);
+  }
 });

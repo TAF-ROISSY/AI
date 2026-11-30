@@ -15,12 +15,19 @@ class PreviewTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             database = Path(directory) / "memory.sqlite"
 
+            class EmbeddingsFixture:
+                def __call__(self, _):
+                    return [1, 0]
+
+                def batch(self, texts):
+                    return [[1, 0] if "Claude" in text else [0, 1] for text in texts]
+
             def run(action):
                 fake = Route("openai", "test-model", frozenset({"personal"}), 50,
                              lambda _, prompt: (prompt.upper(), 25))
                 other = Route("anthropic", "test-claude", frozenset({"personal"}), 50,
                               lambda _, prompt: (prompt.lower(), 20))
-                with make_server(0, "test-key", database, routes=[fake, other]) as server:
+                with make_server(0, "test-key", database, routes=[fake, other], embeddings=EmbeddingsFixture()) as server:
                     thread = threading.Thread(target=server.serve_forever)
                     thread.start()
                     try:
@@ -76,6 +83,8 @@ class PreviewTest(unittest.TestCase):
                 reminders = json.loads(request(base, "/api/v1/chat", "/rappels-agenda"))
                 self.assertEqual(reminders["reply"], "0 nouveau(x) rappel(s) de rendez-vous.")
                 saved_session.append(result["session_id"])
+                matches = json.loads(request(base, "/api/v1/chat", "/chercher-sens assistant"))
+                self.assertIn("Point Claude", matches["reply"])
                 result = json.loads(request(base, "/api/v1/chat", "/rappel 0 Rappel de recette"))
                 self.assertIn("Rappel planifié.", result["reply"])
                 answer = json.loads(request(base, "/api/v1/chat", "/ia openai bonjour"))

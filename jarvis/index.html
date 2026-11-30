@@ -220,6 +220,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <button class="btn" data-prompt="/missions">Missions</button>
     <button class="btn" id="commandAlerts" aria-expanded="false" aria-controls="commandAlertPanel">Alertes</button>
     <button class="btn" data-prompt="/chercher">Mémoire</button>
+    <button class="btn" data-prompt="/chercher-sens ">Recherche par sens</button>
     <button class="btn" data-prompt="Quelles sont mes tâches prioritaires ?">Tâches</button>
     <button class="btn" data-prompt="Quels sont mes prochains rendez-vous ?">Calendrier</button>
     <button class="btn" data-prompt="Quels sont mes mails urgents ?">Messagerie</button>
@@ -232,6 +233,8 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <p id="commandAlertsStatus" role="status"></p>
     <button type="button" class="btn" id="alertNotify">Activer les notifications d’alertes urgentes</button>
     <p id="alertNotifyStatus" role="status"></p>
+    <label class="f" for="alertVoice"><input type="checkbox" id="alertVoice"> Annoncer les alertes urgentes en mode vocal</label>
+    <p id="alertVoiceStatus" role="status"></p>
     <button type="button" class="btn" id="alertPush">Configurer les alertes quand JARVIS est fermé</button>
     <p id="alertPushStatus" role="status"></p>
     <ul class="command-history" id="commandAlertItems"></ul>
@@ -1384,6 +1387,57 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     }
   };
   setInterval(checkBrowserAlerts, 30000);
+
+  function voiceAlertEligible(hour, mode, visible, idle) {
+    return hour >= 7 && hour < 23 && mode === "voice" && visible && idle;
+  }
+
+  let checkingVoiceAlerts = false;
+  function parisHour() {
+    return Number(new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/Paris", hour: "numeric",
+      hourCycle: "h23"}).format(new Date()));
+  }
+
+  async function checkVoiceAlerts() {
+    const {url, key} = cfg();
+    const synth = window.speechSynthesis;
+    const available = () => voiceAlertEligible(parisHour(), convMode, !document.hidden,
+      R.mode === "idle" && !busy && !listening && !recState && !openingRecording && !synth.speaking && !synth.pending);
+    if (checkingVoiceAlerts || store.get("voiceAlerts") !== "1" || !url || !key || !navigator.onLine
+        || !synth || !available()) return;
+    const voice = synth.getVoices().find((item) => item.localService && item.lang.toLowerCase().startsWith("fr"));
+    if (!voice) return;
+    checkingVoiceAlerts = true;
+    try {
+      const {items} = await api("/api/v1/alerts", {withConnectors: false, timeout: 10000});
+      if (store.get("voiceAlerts") !== "1" || cfg().url !== url || cfg().key !== key || !available()) return;
+      const seenKey = "voiceNotices." + url;
+      let previous;
+      try { previous = JSON.parse(store.get(seenKey, "[]")); } catch { previous = []; }
+      const seen = new Set(Array.isArray(previous) ? previous : []);
+      const ids = browserAlertIds(items, seen, parisHour(), convMode);
+      if (!ids.length) return;
+      const notice = new SpeechSynthesisUtterance("Une alerte urgente est disponible dans JARVIS.");
+      notice.voice = voice;
+      notice.lang = voice.lang;
+      notice.volume = voiceSetting("voiceVolume", 0, 1);
+      notice.onstart = () => store.set(seenKey, JSON.stringify([...seen, ...ids].slice(-200)));
+      synth.speak(notice);
+    } catch {
+      // Ne perturbe jamais le dialogue lorsqu'une vérification d'alerte échoue.
+    } finally { checkingVoiceAlerts = false; }
+  }
+
+  const alertVoice = $("alertVoice");
+  alertVoice.checked = store.get("voiceAlerts") === "1";
+  alertVoice.onchange = () => {
+    store.set("voiceAlerts", alertVoice.checked ? "1" : "0");
+    $("alertVoiceStatus").textContent = alertVoice.checked
+      ? "Annonces avec une voix locale française en mode vocal, hors conduite et heures de nuit."
+      : "Annonces vocales désactivées.";
+    if (alertVoice.checked) checkVoiceAlerts();
+  };
+  setInterval(checkVoiceAlerts, 30000);
 
   $("alertPush").onclick = async () => {
     const button = $("alertPush"), status = $("alertPushStatus");
