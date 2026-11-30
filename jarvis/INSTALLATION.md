@@ -94,3 +94,13 @@ Pour activer le calendrier iCloud, installer les dépendances facultatives de `j
 - `/reponses` vérifie la présence d’un nouveau message et ajoute une alerte locale si l'échéance est atteinte.
 - `/rappels-agenda` crée des rappels locaux pour les rendez-vous des trente prochaines minutes.
 - `JARVIS_EXECUTIVE_BACKGROUND=1` exécute les deux contrôles toutes les cinq minutes lorsque le serveur de recette tourne avec les comptes configurés. Les rappels n'envoient aucun mail.
+
+### Recherche par sens et arbitrage des faits
+
+Installer et configurer séparément un moteur Ollama local. Désactiver ses fonctions cloud avec `OLLAMA_NO_CLOUD=1` côté Ollama, puis démarrer le service sur sa boucle locale. Renseigner `JARVIS_LOCAL_EMBEDDING_MODEL` avec le nom d'un modèle local chargé, `JARVIS_LOCAL_EMBEDDING_OFFLINE=1` pour confirmer cette configuration et, si nécessaire, `JARVIS_LOCAL_EMBEDDING_PORT`. La recette standard n'active aucun moteur. La recherche inspecte au maximum les 64 notes personnelles les plus récentes. Le réglage JARVIS ne peut pas forcer un service Ollama indépendant à désactiver son cloud. [Options officielles Ollama](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+
+- `/chercher-sens TEXTE` cherche des notes proches du sens du texte.
+- `/fait cle valeur` enregistre un fait explicite. Une valeur différente pour la même clé attend une décision.
+- `/contradictions` montre les valeurs actuelles et proposées. Utiliser `/adopter-fait ID` ou `/refuser-fait ID`.
+
+Dans **Commandes → Alertes**, l’option d’annonce vocale requiert une voix française locale installée sur l’appareil. Elle est désactivée par défaut. JARVIS annonce uniquement la présence d’une alerte urgente, en mode vocal au premier plan et lorsque le dialogue est au repos.

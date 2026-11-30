@@ -47,10 +47,10 @@ Avancement du lot : **80 % (4/5)**. Les formats et la collaboration sont testés
 - Réalisé : mémoire persistante, provenance et séparation par univers.
 - Réalisé : recherche textuelle, déduplication et suppression ciblée.
 - Réalisé : import et export des notes. Une restauration par réimport a été testée sur un petit lot.
-- Restant : recherche sémantique, correction versionnée et rapprochement des contradictions.
+- Réalisé : recherche sémantique via un moteur local, correction versionnée et rapprochement explicite des faits en conflit.
 - Restant : sauvegarde chiffrée et recette de restauration de la base complète sur l'hôte privé.
 
-Avancement du lot : **60 % (3/5)**.
+Avancement du lot : **80 % (4/5)**. Test HTTP avec vecteurs simulés. Le moteur Ollama réel reste à vérifier sur l’hôte privé.
 
 ## JAR-006 · Missions
 
@@ -247,3 +247,11 @@ Grille mise à jour : **42 critères sur 75**, soit **56 %**. Les validations ex
 Le connecteur CalDAV est lié à une collection iCloud configurée et utilise un analyseur iCalendar optionnel. La recette inclut les événements à heure fixe, les journées entières, l’exclusion des événements annulés et la demande d’expansion des récurrences. Le briefing reste indépendant des modèles IA. Outlook vérifie les réponses à un fil choisi et crée une seule alerte par échéance. Les rendez-vous Microsoft et iCloud alimentent le fil local trente minutes avant leur début, avec déduplication.
 
 Grille mise à jour : **43 critères sur 75**, soit **57 %**. Il reste à valider l’authentification, les formats réels des comptes et la restitution vocale. [CalDAV](https://www.rfc-editor.org/info/rfc4791/) · [Microsoft Graph](https://learn.microsoft.com/en-us/graph/api/resources/message?view=graph-rest-1.0)
+
+
+## Mémoire par sens et alertes vocales
+
+- **JAR-005 · 80 % (4/5)** : recherche par sens accessible depuis le centre de commande et le dialogue. Le serveur interroge uniquement l'adresse de boucle locale et demande des lots de seize textes. L'arbitrage des faits contradictoires est explicite et isolé par univers. La recette HTTP utilise un moteur simulé. Le modèle réel et la sauvegarde chiffrée sur l'hôte privé restent à vérifier.
+- **JAR-011 · 60 % (3/5)** : annonce générique facultative avec une voix locale française en mode vocal au premier plan. La conduite, la nuit et un dialogue actif empêchent l'annonce. Le test vérifie la politique de sélection. La recette avec périphérique audio réel et la remise push entre appareils restent à faire.
+
+Grille mise à jour : **44 critères sur 75**, soit **59 %**. [API Ollama](https://docs.ollama.com/api/embed) · [Désactivation du cloud Ollama](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
