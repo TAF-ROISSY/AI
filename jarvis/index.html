@@ -821,10 +821,10 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     }, 1000);
     const finish = (label) => { clearInterval(iv); p.classList.add("done"); p.querySelector(".row").innerHTML = `<span class="t" style="margin:0">${label}</span>`; };
     ok.onclick = async () => { ok.disabled = no.disabled = true;
-      try { await api(`/api/v1/actions/${encodeURIComponent(a.id)}/confirm`, { method: "POST" }); finish("✓ EXÉCUTÉE"); }
+      try { await api(`/api/v1/actions/${encodeURIComponent(a.id)}/confirm`, { method: "POST", withConnectors: false }); finish("✓ EXÉCUTÉE"); }
       catch (e) { finish("⚠ " + esc(e.message)); } };
     no.onclick = async () => { ok.disabled = no.disabled = true;
-      try { await api(`/api/v1/actions/${encodeURIComponent(a.id)}/reject`, { method: "POST" }); finish("REFUSÉE"); }
+      try { await api(`/api/v1/actions/${encodeURIComponent(a.id)}/reject`, { method: "POST", withConnectors: false }); finish("REFUSÉE"); }
       catch (e) { finish("⚠ " + esc(e.message)); } };
     add(p);
   }
@@ -1621,6 +1621,29 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
         detail.textContent = `${states[action.state]} · ${action.operation} · ${action.id}`;
         row.append(detail);
         if (action.state === "uncertain") row.append(reconciliationForm(action, row, trigger, status));
+        if (action.state === "pending") {
+          const review = document.createElement("button");
+          review.type = "button";
+          review.className = "btn";
+          review.textContent = "Examiner la demande";
+          review.onclick = async () => {
+            if (review.disabled) return;
+            review.disabled = true;
+            try {
+              const data = await api(`/api/v1/actions/${action.id}`, {withConnectors: false});
+              if (!commandCenter.open || !row.isConnected) return;
+              if (data.id !== action.id || typeof data.summary !== "string"
+                  || !(Date.parse(data.expires_at) > Date.now())) throw new Error();
+              commandCenter.close();
+              actionCard(data);
+            } catch {
+              status.textContent = "Demande expirée ou indisponible. Actualise la liste.";
+            } finally {
+              review.disabled = false;
+            }
+          };
+          row.append(review);
+        }
         list.append(row);
       }
       status.textContent = list.children.length ? "" : "Aucune action à suivre.";

@@ -124,7 +124,15 @@ class PreviewTest(unittest.TestCase):
                 action_id = proposed["pending_actions"][0]["id"]
                 before = json.loads(request(base, "/api/v1/connectors/missions.list", ""))["items"]
                 self.assertNotIn("Valider", {item["detail"] for item in before})
-                path = f"/api/v1/actions/{action_id}/confirm"
+                details = f"/api/v1/actions/{action_id}"
+                with self.assertRaises(HTTPError) as hidden:
+                    request(base, details, key="")
+                self.assertEqual(hidden.exception.code, 401)
+                pending = json.loads(request(base, details))
+                self.assertEqual(pending["id"], action_id)
+                self.assertIn("Valider", pending["summary"])
+                self.assertIn("Paris", pending["summary"])
+                path = f"{details}/confirm"
                 with self.assertRaises(HTTPError) as unauthorized:
                     request(base, path, "", key="invalid")
                 self.assertEqual(unauthorized.exception.code, 401)
@@ -139,6 +147,9 @@ class PreviewTest(unittest.TestCase):
                 with self.assertRaises(HTTPError) as replay:
                     request(base, path, "")
                 self.assertEqual(replay.exception.code, 409)
+                with self.assertRaises(HTTPError) as closed:
+                    request(base, details)
+                self.assertEqual(closed.exception.code, 404)
 
             def read(base):
                 history = json.loads(request(base, "/api/v1/sessions/" + saved_session[0]))["items"]

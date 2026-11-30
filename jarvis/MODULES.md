@@ -295,3 +295,5 @@ Après sélection d’un fil serveur, son historique ouvert dans le centre de co
 **JAR-006 et JAR-008 · Écriture Microsoft To Do.** Une option explicite active la proposition de tâches pour une liste configurée. L’appel externe est exécuté une seule fois après approbation propriétaire. La recette HTTP utilise l’adaptateur Microsoft avec transport simulé et vérifie la destination, le refus sans autorisation et l’absence de doublon. Le compte Microsoft réel reste à valider.
 
 **JAR-006 · Suivi dans le centre de commande.** Le panneau liste les actions non résolues et permet de consigner le résultat d’une action incertaine avec une référence. La recette Chrome vérifie le formulaire sur une réponse simulée. La recette HTTP distincte vérifie la persistance et l’absence de réexécution.
+
+**JAR-006 · Reprise des approbations.** Le propriétaire peut rouvrir une demande en attente depuis le centre de commande. Le serveur ne renvoie que le résumé nécessaire et l’expiration. Le test Chrome reprend puis refuse une demande créée par un autre client HTTP. La recette HTTP vérifie également l’accès propriétaire et le retrait des détails après traitement.

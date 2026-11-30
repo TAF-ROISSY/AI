@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from .approvals import Approvals
 from .budget import Budget, BudgetExceeded, configured_provider_limits
@@ -133,6 +134,26 @@ class Preview(BaseHTTPRequestHandler):
         if self.path == "/api/v1/actions":
             if self.authorized():
                 self.send_json(200, self.server.approvals.unresolved(PREVIEW_OWNER, int(time.time())))
+            return
+        if self.path.startswith("/api/v1/actions/"):
+            if not self.authorized():
+                return
+            identity = self.path.removeprefix("/api/v1/actions/")
+            action = self.server.approvals.get(PREVIEW_OWNER, identity)
+            if action is None or action["state"] != "pending" or action["expires"] <= int(time.time()):
+                self.send_json(404, {"detail": "Approbation en attente introuvable"})
+                return
+            payload = action["payload"]
+            if action["operation"] == "missions.schedule":
+                due = datetime.fromtimestamp(payload["due"], timezone.utc).astimezone(ZoneInfo("Europe/Paris"))
+                summary = f"Planifier le {due:%d/%m/%Y à %H:%M} (Paris) : {payload['detail']}"
+            elif action["operation"] == "todo.create":
+                summary = f"Créer une tâche Microsoft To Do : {payload['title']} (liste {payload['list_id']})"
+            else:
+                self.send_json(404, {"detail": "Détails d’approbation indisponibles"})
+                return
+            expires_at = datetime.fromtimestamp(action["expires"], timezone.utc).isoformat()
+            self.send_json(200, {"id": identity, "summary": summary, "expires_at": expires_at})
             return
         if self.path == "/jarvis":
             self.send_response(302)

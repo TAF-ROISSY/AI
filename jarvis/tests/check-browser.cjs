@@ -168,6 +168,16 @@ function audioFixture() {
     await until(() => run('document.getElementById("commandAlertItems").textContent.includes("Alerte ajoutée sur une autre session")'));
     await until(() => run('document.getElementById("commandHistory").textContent.includes("Alerte ajoutée sur une autre session")'));
 
+    const proposal = await fetch(origin + "/api/v1/chat", {method:"POST", headers:sharedHeaders,
+      body:JSON.stringify({message:"/proposer-rappel 10 Demande reprise"})});
+    assert.equal(proposal.status, 200);
+    await run('document.getElementById("commandActions").click(); true');
+    await until(() => run('!!document.querySelector("#commandActionItems button")'));
+    await run('document.querySelector("#commandActionItems button").click(); true');
+    await until(() => run('document.querySelector("#feed .action")?.textContent.includes("Demande reprise")'));
+    await run('document.querySelector("#feed .action .row button:nth-child(2)").click(); true');
+    await until(() => run('document.querySelector("#feed .action")?.textContent.includes("REFUSÉE")'));
+    await run('document.getElementById("openCommand").click(); true');
     await run(`(() => {
       const send = window.fetch.bind(window);
       const id = "a".repeat(32);
