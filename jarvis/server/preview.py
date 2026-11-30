@@ -132,7 +132,7 @@ class Preview(BaseHTTPRequestHandler):
             return
         if self.path == "/api/v1/actions":
             if self.authorized():
-                self.send_json(200, [])
+                self.send_json(200, self.server.approvals.unresolved(PREVIEW_OWNER, int(time.time())))
             return
         if self.path == "/jarvis":
             self.send_response(302)
@@ -279,8 +279,19 @@ class Preview(BaseHTTPRequestHandler):
             return
         if self.path.startswith("/api/v1/actions/"):
             parts = self.path.split("/")
-            if len(parts) != 6 or not parts[4].isalnum() or parts[5] not in {"confirm", "reject"}:
+            if len(parts) != 6 or not parts[4].isalnum() or parts[5] not in {"confirm", "reject", "reconcile"}:
                 self.send_json(404, {"detail": "Action inconnue"})
+                return
+            if parts[5] == "reconcile":
+                try:
+                    data = self.read_object()
+                    changed = self.server.approvals.reconcile(
+                        PREVIEW_OWNER, parts[4], happened=data.get("happened"), evidence=data.get("evidence")
+                    )
+                except ValueError:
+                    self.send_json(400, {"detail": "Une vérification et sa référence sont requises"})
+                else:
+                    self.send_json(200 if changed else 409, {"reconciled": changed})
                 return
             try:
                 if parts[5] == "confirm":

@@ -52,6 +52,17 @@ class Approvals:
                        (action_id, operation, encoded, expires))
         return action_id
 
+    def unresolved(self, claims, now):
+        self.owner.require(claims)
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute("""
+                SELECT id, operation, expires, state FROM approval
+                WHERE state IN ('running', 'uncertain') OR (state='pending' AND expires>?)
+                ORDER BY rowid DESC LIMIT 25
+            """, (now,)).fetchall()
+        return [dict(row) for row in rows]
+
     def get(self, claims, action_id):
         self.owner.require(claims)
         with closing(sqlite3.connect(self.path)) as db:

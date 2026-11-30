@@ -287,3 +287,5 @@ Après sélection d’un fil serveur, son historique ouvert dans le centre de co
 **JAR-005 · Sauvegarde chiffrée.** La commande locale crée une copie SQLite authentifiée et la restaure vers un nouveau fichier. Le test vérifie la récupération d’une note et le rejet d’une mauvaise clé, d’une archive modifiée et d’un chemin de sortie existant. La gestion de la clé de secours et la recette de restauration sur l’hôte privé restent à valider.
 
 **JAR-008 · Briefing exécutif.** Le bouton du centre de commande déclenche directement le briefing et présente la réponse dans le dialogue, avec lecture à la demande ou en mode vocal. La recette Chrome valide le parcours et la lecture WAV sur une réponse locale. La vérification Outlook, iCloud et To Do sur les comptes réels reste à effectuer.
+
+**JAR-006 · Suivi des approbations.** L’API réservée au propriétaire liste les actions non résolues sans exposer leur contenu. Un résultat incertain peut être rapproché avec une référence vérifiée. Le test HTTP vérifie l’accès, le refus d’un deuxième rapprochement et l’absence de réexécution. Les opérations externes réelles et la récupération après arrêt brutal restent ouvertes.
