@@ -293,3 +293,5 @@ Après sélection d’un fil serveur, son historique ouvert dans le centre de co
 **JAR-006 · Arrêt brutal.** La commande de reprise marque une action interrompue comme incertaine après confirmation de l’arrêt de son processus. La recette tue un processus de test au milieu du parcours, vérifie la récupération et confirme qu’aucune seconde exécution n’est déclenchée. Le raccordement des opérations externes réelles reste ouvert.
 
 **JAR-006 et JAR-008 · Écriture Microsoft To Do.** Une option explicite active la proposition de tâches pour une liste configurée. L’appel externe est exécuté une seule fois après approbation propriétaire. La recette HTTP utilise l’adaptateur Microsoft avec transport simulé et vérifie la destination, le refus sans autorisation et l’absence de doublon. Le compte Microsoft réel reste à valider.
+
+**JAR-006 · Suivi dans le centre de commande.** Le panneau liste les actions non résolues et permet de consigner le résultat d’une action incertaine avec une référence. La recette Chrome vérifie le formulaire sur une réponse simulée. La recette HTTP distincte vérifie la persistance et l’absence de réexécution.

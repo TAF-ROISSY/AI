@@ -168,6 +168,33 @@ function audioFixture() {
     await until(() => run('document.getElementById("commandAlertItems").textContent.includes("Alerte ajoutée sur une autre session")'));
     await until(() => run('document.getElementById("commandHistory").textContent.includes("Alerte ajoutée sur une autre session")'));
 
+    await run(`(() => {
+      const send = window.fetch.bind(window);
+      const id = "a".repeat(32);
+      window.fetch = (url, options) => {
+        const path = new URL(url, location.href).pathname;
+        if (path === "/api/v1/actions") return Promise.resolve(Response.json([
+          {id, operation:"todo.create", state:"uncertain"}
+        ]));
+        if (path === "/api/v1/actions/" + id + "/reconcile") {
+          window.reconciliationFixture = JSON.parse(options.body);
+          return Promise.resolve(Response.json({reconciled:true}));
+        }
+        return send(url, options);
+      };
+      document.getElementById("commandActions").click();
+      return true;
+    })()`);
+    await until(() => run('document.getElementById("commandActionItems").textContent.includes("Résultat incertain")'));
+    await run(`(() => {
+      const form = document.querySelector("#commandActionItems form");
+      form.querySelector("select").value = "no";
+      form.querySelector("input").value = "Relevé de recette";
+      form.requestSubmit();
+      return true;
+    })()`);
+    await until(() => run('document.getElementById("commandActionStatus").textContent === "Résultat consigné."'));
+    assert.deepEqual(await run("window.reconciliationFixture"), {happened:false,evidence:"Relevé de recette"});
     await run('document.getElementById("commandBriefing").click(); true');
     await until(() => run('document.getElementById("feed").textContent.includes("Aucun compte de briefing configuré.")'));
     await run('document.querySelector("#feed .speak").click(); true');

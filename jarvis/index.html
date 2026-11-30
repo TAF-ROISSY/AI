@@ -218,6 +218,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   <p id="commandStatus" role="status"></p>
   <div class="command-links">
     <button class="btn" id="commandMissions" aria-expanded="false" aria-controls="commandMissionPanel">Missions</button>
+    <button class="btn" id="commandActions" aria-expanded="false" aria-controls="commandActionPanel">Actions à suivre</button>
     <button class="btn" id="commandAlerts" aria-expanded="false" aria-controls="commandAlertPanel">Alertes</button>
     <button class="btn" data-prompt="/chercher">Mémoire</button>
     <button class="btn" data-prompt="/chercher-sens ">Recherche par sens</button>
@@ -232,6 +233,11 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <h3 id="commandMissionTitle">Missions</h3>
     <p id="commandMissionStatus" role="status"></p>
     <ul class="command-history" id="commandMissionItems"></ul>
+  </section>
+  <section id="commandActionPanel" class="command-detail" hidden aria-labelledby="commandActionTitle">
+    <h3 id="commandActionTitle">Actions à suivre</h3>
+    <p id="commandActionStatus" role="status"></p>
+    <ul class="command-history" id="commandActionItems"></ul>
   </section>
   <section id="commandAlertPanel" class="command-detail" hidden aria-labelledby="commandAlertTitle">
     <h3 id="commandAlertTitle">Alertes non lues</h3>
@@ -1342,6 +1348,8 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     $("commandDevicesStatus").textContent = "";
     $("commandSyncStatus").textContent = "";
     $("commandSessions").replaceChildren();
+    $("commandActionPanel").hidden = true;
+    $("commandActions").setAttribute("aria-expanded", "false");
     $("commandMissionPanel").hidden = true;
     $("commandMissions").setAttribute("aria-expanded", "false");
     $("commandAlertPanel").hidden = true;
@@ -1547,6 +1555,79 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       status.textContent = error.message || "Abonnement Web Push indisponible.";
     } finally {
       button.disabled = false;
+    }
+  };
+
+  function reconciliationForm(action, row, trigger, status) {
+    const form = document.createElement("form");
+    const result = document.createElement("select"), evidence = document.createElement("input");
+    const first = new Option("Choisir le résultat vérifié", "");
+    first.disabled = true;
+    first.selected = true;
+    result.add(first);
+    result.add(new Option("Action effectuée", "yes"));
+    result.add(new Option("Action non effectuée", "no"));
+    result.required = true;
+    result.setAttribute("aria-label", "Résultat vérifié");
+    evidence.required = true;
+    evidence.maxLength = 500;
+    evidence.placeholder = "Référence de vérification";
+    evidence.setAttribute("aria-label", evidence.placeholder);
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.className = "btn";
+    submit.textContent = "Consigner le résultat";
+    form.append(result, evidence, submit);
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (submit.disabled || trigger.disabled || !result.value || !evidence.value.trim()) return;
+      submit.disabled = true;
+      trigger.disabled = true;
+      try {
+        await api(`/api/v1/actions/${action.id}/reconcile`, {
+          method: "POST", withConnectors: false,
+          body: {happened: result.value === "yes", evidence: evidence.value.trim()}
+        });
+        row.remove();
+        status.textContent = "Résultat consigné.";
+      } catch (error) {
+        status.textContent = error.status === 409
+          ? "L’action a déjà été traitée. Actualise la liste."
+          : "Impossible de consigner le résultat.";
+      } finally {
+        submit.disabled = false;
+        trigger.disabled = false;
+        if (!row.isConnected && commandCenter.open) trigger.focus();
+      }
+    };
+    return form;
+  }
+  $("commandActions").onclick = async () => {
+    const trigger = $("commandActions"), status = $("commandActionStatus"), list = $("commandActionItems");
+    if (trigger.disabled) return;
+    $("commandActionPanel").hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    list.replaceChildren();
+    trigger.disabled = true;
+    status.textContent = "Chargement…";
+    try {
+      const items = await api("/api/v1/actions", {withConnectors: false});
+      if (!commandCenter.open || $("commandActionPanel").hidden) return;
+      const states = {pending: "À valider", running: "En cours", uncertain: "Résultat incertain"};
+      for (const action of items.slice(0, 25)) {
+        if (!action || typeof action.id !== "string" || !/^[a-f0-9]{32}$/.test(action.id)
+            || typeof action.operation !== "string" || !Object.hasOwn(states, action.state)) continue;
+        const row = document.createElement("li"), detail = document.createElement("p");
+        detail.textContent = `${states[action.state]} · ${action.operation} · ${action.id}`;
+        row.append(detail);
+        if (action.state === "uncertain") row.append(reconciliationForm(action, row, trigger, status));
+        list.append(row);
+      }
+      status.textContent = list.children.length ? "" : "Aucune action à suivre.";
+    } catch {
+      status.textContent = "Liste des actions indisponible.";
+    } finally {
+      trigger.disabled = false;
     }
   };
 
