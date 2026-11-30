@@ -281,3 +281,5 @@ Le fil d’alertes ouvert se rafraîchit également au retour de la connexion ou
 Après sélection d’un fil serveur, son historique ouvert dans le centre de commande se rafraîchit lui aussi en premier plan. Une réponse arrivée après un changement de conversation n’est pas appliquée au nouveau fil. Le test Chrome ajoute un tour au même fil par une deuxième requête HTTP et vérifie que l’historique le retrouve.
 
 **JAR-002 et JAR-009 · Révocation individuelle.** Le propriétaire peut retirer un agent depuis le centre de commande. La recette HTTP refuse une révocation sans autorisation, bloque ensuite le jeton de l’agent ciblé et laisse fonctionner le deuxième agent jusqu’à l’arrêt d’urgence. Le transport distant et la validation sur les appareils réels restent ouverts.
+
+**JAR-002 et JAR-009 · Enrôlement propriétaire.** Le centre de commande crée un jeton d’agent, l’affiche une fois et l’efface à la demande ou à la fermeture. Le navigateur ne le conserve pas dans son stockage local. Les lectures de supervision utilisent uniquement l’accès JARVIS. La recette Chrome couvre l’enrôlement puis la révocation.

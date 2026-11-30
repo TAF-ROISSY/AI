@@ -254,6 +254,17 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <button class="btn" id="commandDevices">Appareils autorisés</button>
     <p id="commandDevicesStatus" role="status"></p>
     <ul id="commandDeviceItems"></ul>
+    <form id="commandEnroll">
+      <label for="commandEnrollLabel">Nom du nouvel agent</label>
+      <input id="commandEnrollLabel" type="text" autocomplete="off" maxlength="100" required>
+      <button class="btn" type="submit" id="commandEnrollSubmit">Créer un jeton d’enrôlement</button>
+    </form>
+    <p id="commandEnrollStatus" role="status"></p>
+    <div id="commandEnrollResult" hidden>
+      <label for="commandEnrollToken">Jeton à transférer à l’agent</label>
+      <input id="commandEnrollToken" type="text" readonly autocomplete="off" spellcheck="false">
+      <button class="btn" type="button" id="commandEraseToken">Effacer de l’écran</button>
+    </div>
   </details>
   <form method="dialog"><button class="btn">Fermer</button></form>
 </dialog>
@@ -1348,7 +1359,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     if (!session || !cfg().url || !cfg().key) { status.textContent = "Aucun fil serveur sélectionné."; return; }
     button.disabled = true;
     try {
-      const data = await api(`/api/v1/sessions/${encodeURIComponent(session)}`);
+      const data = await api(`/api/v1/sessions/${encodeURIComponent(session)}`, {withConnectors: false});
       if (!commandCenter.open || session !== store.get("session")) return;
       const items = data.items;
       if (!Array.isArray(items)) throw new Error("Historique indisponible");
@@ -1548,7 +1559,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     }
     trigger.disabled = true;
     try {
-      const {items} = await api("/api/v1/missions");
+      const {items} = await api("/api/v1/missions", {withConnectors: false});
       const labels = {scheduled: "Planifiée", done: "Terminée", cancelled: "Annulée"};
       const rows = items.slice(0, 25).filter((item) => item && typeof item.detail === "string"
         && typeof item.id === "string" && Object.hasOwn(labels, item.state)).map((item) => {
@@ -1593,7 +1604,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     trigger.disabled = true;
     if (!background) status.textContent = "Chargement des alertes…";
     try {
-      const {items} = await api("/api/v1/alerts");
+      const {items} = await api("/api/v1/alerts", {withConnectors: false});
       if (!commandCenter.open || $("commandAlertPanel").hidden) return;
       if (background && (writingAlert || list.contains(document.activeElement))) return;
       const rows = [];
@@ -1610,7 +1621,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
           read.disabled = true;
           writingAlert = true;
           try {
-            await api(`/api/v1/alerts/${encodeURIComponent(item.id)}/read`, {method: "POST"});
+            await api(`/api/v1/alerts/${encodeURIComponent(item.id)}/read`, {method: "POST", withConnectors: false});
             row.remove();
             status.textContent = list.children.length ? "Alerte marquée comme lue." : "Aucune alerte non lue.";
             (list.querySelector("button") || trigger).focus();
@@ -1647,7 +1658,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     button.disabled = true;
     list.replaceChildren();
     try {
-      const {items} = await api("/api/v1/sessions");
+      const {items} = await api("/api/v1/sessions", {withConnectors: false});
       for (const turn of items.slice(0, 25)) {
         if (typeof turn.title !== "string" || !/^[a-f0-9]{32}$/.test(turn.session_id)) continue;
         const row = document.createElement("li"), action = document.createElement("button");
@@ -1691,7 +1702,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     models.replaceChildren();
     status.textContent = "Consultation…";
     try {
-      const data = await api("/api/v1/budget");
+      const data = await api("/api/v1/budget", {withConnectors: false});
       status.textContent = formatBudget(data);
       for (const line of [...budgetBreakdown(data.by_model), ...budgetScopeLines(data)]) {
         const li = document.createElement("li");
@@ -1704,6 +1715,53 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       button.disabled = false;
     }
   };
+  let enrollmentView = 0;
+  function clearEnrollmentToken() {
+    $("commandEnrollToken").value = "";
+    $("commandEnrollResult").hidden = true;
+  }
+  $("commandEraseToken").onclick = () => {
+    clearEnrollmentToken();
+    $("commandEnrollLabel").focus();
+  };
+  commandCenter.addEventListener("close", () => {
+    enrollmentView++;
+    clearEnrollmentToken();
+    $("commandEnroll").reset();
+    $("commandEnrollStatus").textContent = "";
+  });
+  $("commandEnroll").onsubmit = async (event) => {
+    event.preventDefault();
+    const button = $("commandEnrollSubmit"), label = $("commandEnrollLabel").value.trim();
+    const status = $("commandEnrollStatus"), view = enrollmentView;
+    if (button.disabled || !label) return;
+    if (!cfg().url || !cfg().key) {
+      status.textContent = "Configure d’abord l’accès propriétaire.";
+      return;
+    }
+    button.disabled = true;
+    clearEnrollmentToken();
+    status.textContent = "Création du jeton…";
+    try {
+      const {credential} = await api("/api/v1/devices/enroll", {
+        method: "POST", body: {label}, withConnectors: false
+      });
+      if (view !== enrollmentView || !commandCenter.open) return;
+      if (typeof credential !== "string" || !/^[a-f0-9]{32}\.[A-Za-z0-9_-]{43}$/.test(credential)) throw new Error();
+      $("commandEnrollToken").value = credential;
+      $("commandEnrollResult").hidden = false;
+      status.textContent = "Ce jeton s’affiche une seule fois.";
+      $("commandEnrollLabel").value = "";
+      $("commandDevices").click();
+    } catch (error) {
+      if (view === enrollmentView && commandCenter.open) {
+        status.textContent = error.status === 409 ? "L’enrôlement est suspendu." : "Création du jeton indisponible.";
+      }
+    } finally {
+      button.disabled = false;
+    }
+  };
+
   $("commandDevices").onclick = async () => {
     const button = $("commandDevices"), status = $("commandDevicesStatus"), list = $("commandDeviceItems");
     list.replaceChildren();
@@ -1711,7 +1769,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     button.disabled = true;
     status.textContent = "Chargement des appareils…";
     try {
-      const {items} = await api("/api/v1/devices");
+      const {items} = await api("/api/v1/devices", {withConnectors: false});
       for (const item of items.slice(0, 25)) {
         const [line] = deviceLabels([item]);
         if (!line) continue;

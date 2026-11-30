@@ -133,10 +133,16 @@ function audioFixture() {
       return true;
     })()`);
     await until(() => run('document.getElementById("commandHistory").textContent.includes("Contrôle navigateur")'));
-    const enrollment = await fetch(origin + "/api/v1/devices/enroll", {method:"POST",
-      headers:sharedHeaders, body:JSON.stringify({label:"Agent de recette Chrome"})});
-    assert.equal(enrollment.status, 201);
-    await run('document.getElementById("commandDevices").closest("details").open = true; document.getElementById("commandDevices").click(); true');
+    await run(`(() => {
+      document.getElementById("commandDevices").closest("details").open = true;
+      document.getElementById("commandEnrollLabel").value = "Agent de recette Chrome";
+      document.getElementById("commandEnroll").requestSubmit();
+      return true;
+    })()`);
+    await until(() => run('document.getElementById("commandEnrollToken").value.length === 76'));
+    assert.equal(await run('Object.values(localStorage).some(value => value.includes(document.getElementById("commandEnrollToken").value))'), false);
+    await run('document.getElementById("commandEraseToken").click(); true');
+    assert.equal(await run('document.getElementById("commandEnrollToken").value'), "");
     await until(() => run('document.getElementById("commandDeviceItems").textContent.includes("Agent de recette Chrome")'));
     await run(`(() => {
       const row = document.querySelector("#commandDeviceItems li");
