@@ -61,3 +61,9 @@ Préparer `/etc/jarvis/staging.env` avec le propriétaire root et des permission
 La recette GitHub Linux couvre la chaîne complète avec des données fictives. Elle sauvegarde la base de l’unité systemd en fonctionnement, restaure le paquet vérifié dans un dossier distinct et démarre la copie pour vérifier son contenu par HTTP. Sur AWS, reproduire l’exercice avec une base de recette autorisée et l’archive exacte de la révision retenue pour le retour arrière.
 
 Pour le bilan nocturne, adapter puis installer `jarvis-nightly-report.service` et `jarvis-nightly-report.timer` depuis `jarvis/deploy/systemd`. Vérifier les unités avec `systemd-analyze verify`, recharger systemd puis activer le minuteur en recette. Il publie à 7 h, heure de Paris, et rattrape le dernier créneau au redémarrage. Vérifier la première publication et la déduplication sur la base de recette.
+
+### Démarrer une version approuvée en recette
+
+L’unité facultative `jarvis-reviewed.service` utilise le compte `jarvis-staging` et écoute sur la boucle locale au port 8767. Préparer `/var/lib/jarvis-reviewed` en mode 0700 sous ce compte, ainsi que `/etc/jarvis/reviewed.env` en mode 0600 sous root avec une clé de recette dédiée. Préparer et sélectionner l’archive approuvée avec `jarvis.server.staging_release` avant tout démarrage. L’unité ouvre `memory.sqlite` depuis le répertoire sélectionné par `current`.
+
+Après avoir installé l’unité, utiliser `sudo systemctl start jarvis-reviewed.service`, puis contrôler `/health` et un parcours authentifié. Pour un retour arrière, arrêter ce service de recette, sélectionner l’empreinte précédente en indiquant l’empreinte active attendue, puis redémarrer et vérifier les données. Chaque copie conserve sa propre base. Les écritures effectuées dans une version ne sont pas transférées à l’autre.
