@@ -28,6 +28,13 @@ jobs:
           jarvis/deploy/systemd/jarvis-nightly-report.service
           jarvis/deploy/systemd/jarvis-nightly-report.timer
       - run: sh jarvis/tests/check-staging-systemd.sh
+      - name: Mesurer une archive dans un conteneur sans réseau
+        run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          digest=$(sh jarvis/tests/package-preview.sh "$scratch/release.tar")
+          docker pull python:3.12-slim
+          sh jarvis/tests/check-release-container.sh "$scratch/release.tar" "$digest" python:3.12-slim
 
 
   native-agent:

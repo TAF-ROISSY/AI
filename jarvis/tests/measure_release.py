@@ -72,15 +72,7 @@ def measure_extracted(extracted, home):
                     server.kill()
 
 
-def collect(archive, reference):
-    repo = Path(__file__).resolve().parents[2]
-    digest = subprocess.check_output(
-        ["sh", "jarvis/tests/package-preview.sh", str(archive)], cwd=repo, text=True, timeout=30
-    ).strip()
-    changes = subprocess.check_output(
-        ["git", "diff", "--no-renames", "--name-only", "-z", reference + "...HEAD", "--", "jarvis/"],
-        cwd=repo, timeout=30,
-    )
+def measure_archive(archive, digest):
     with TemporaryDirectory(prefix="jarvis-release-") as directory:
         root = Path(directory)
         fixture = root / "fixture.sqlite"
@@ -90,6 +82,19 @@ def collect(archive, reference):
         home = root / "home"
         home.mkdir()
         result = measure_extracted(extracted, home)
+    return result
+
+
+def collect(archive, reference):
+    repo = Path(__file__).resolve().parents[2]
+    digest = subprocess.check_output(
+        ["sh", "jarvis/tests/package-preview.sh", str(archive)], cwd=repo, text=True, timeout=30
+    ).strip()
+    changes = subprocess.check_output(
+        ["git", "diff", "--no-renames", "--name-only", "-z", reference + "...HEAD", "--", "jarvis/"],
+        cwd=repo, timeout=30,
+    )
+    result = measure_archive(archive, digest)
     return {**result, "artifact_sha256": digest,
             "changed_files": changes.decode().strip("\0").split("\0") if changes else []}
 
@@ -97,14 +102,18 @@ def collect(archive, reference):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=lambda name: Path(name).resolve())
+    parser.add_argument("--sha256", help="Empreinte d’une archive déjà produite")
     parser.add_argument("--reference", help="Empreinte Git complète de la référence de comparaison")
     args = parser.parse_args()
-    if not args.archive or not args.reference or len(args.reference) != 40 or any(
-        char not in "0123456789abcdef" for char in args.reference
-    ):
-        parser.error("Une archive de sortie et une empreinte Git complète sont requises")
+    if not args.archive or bool(args.reference) == bool(args.sha256):
+        parser.error("Fournir une archive et exactement une référence Git ou une empreinte SHA-256")
     try:
-        report = collect(args.archive, args.reference)
+        if args.sha256:
+            report = {**measure_archive(args.archive, args.sha256), "artifact_sha256": args.sha256}
+        else:
+            if not re.fullmatch(r"[a-f0-9]{40}", args.reference):
+                parser.error("Une empreinte Git complète est requise")
+            report = collect(args.archive, args.reference)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         parser.error(str(error))
     print(json.dumps(report, ensure_ascii=False))
