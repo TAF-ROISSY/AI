@@ -297,3 +297,5 @@ Après sélection d’un fil serveur, son historique ouvert dans le centre de co
 **JAR-006 · Suivi dans le centre de commande.** Le panneau liste les actions non résolues et permet de consigner le résultat d’une action incertaine avec une référence. La recette Chrome vérifie le formulaire sur une réponse simulée. La recette HTTP distincte vérifie la persistance et l’absence de réexécution.
 
 **JAR-006 · Reprise des approbations.** Le propriétaire peut rouvrir une demande en attente depuis le centre de commande. Le serveur ne renvoie que le résumé nécessaire et l’expiration. Le test Chrome reprend puis refuse une demande créée par un autre client HTTP. La recette HTTP vérifie également l’accès propriétaire et le retrait des détails après traitement.
+
+**JAR-006 et JAR-011 · Bilan nocturne.** Une commande publie dans le fil privé le nombre d’alertes de la dernière nuit terminée. Les unités systemd déclenchent le bilan à 7 h, heure de Paris. Les tests vérifient le changement d’heure et la déduplication. L’activation planifiée sur l’hôte privé reste à valider.

@@ -66,3 +66,20 @@ class MissionsTest(unittest.TestCase):
         handle(self.store, "/rappel-urgent", "0 Appeler", 100)
         self.store.tick(100)
         self.assertEqual(self.store.list(inbox=True)[0]["priority"], 1)
+
+    def test_published_night_report_counts_all_alerts_once_across_clock_change(self):
+        from datetime import date
+        from jarvis.server.nightly_report import night_window, publish
+
+        start, end = night_window(date(2026, 10, 25))
+        self.assertEqual(end - start, 9 * 3600)
+        self.store.ingest_alert("test", "before", "Avant", start - 1)
+        self.store.ingest_alert("test", "boundary", "À 7 h", end)
+        for index in range(27):
+            self.store.ingest_alert("test", str(index), "Pendant", start + index)
+        self.assertTrue(publish(self.store, start + 60))  # Rattrapage du bilan de la veille.
+        self.assertTrue(publish(self.store, end))
+        self.assertFalse(publish(self.store, end + 60))
+        reports = [item["detail"] for item in self.store.list(inbox=True)
+                   if item["detail"].startswith("Bilan de la nuit")]
+        self.assertIn("Bilan de la nuit du 25/10/2026 : 27 alerte(s) entre 23 h et 7 h (Paris).", reports)

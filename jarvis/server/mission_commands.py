@@ -1,9 +1,8 @@
 """Commandes texte intégrées à la recette locale."""
 
-from datetime import datetime, time, timedelta
-from zoneinfo import ZoneInfo
+from datetime import datetime, timedelta
 
-PARIS = ZoneInfo("Europe/Paris")
+from .nightly_report import PARIS, night_window
 
 
 def handle(missions, command, argument, now):
@@ -27,10 +26,9 @@ def handle(missions, command, argument, now):
     if command == "/alertes-nuit":
         moment = datetime.fromtimestamp(now, PARIS)
         end_date = moment.date() + timedelta(days=1) if moment.hour >= 23 else moment.date()
-        start = datetime.combine(end_date - timedelta(days=1), time(23), PARIS)
-        end = datetime.combine(end_date, time(7), PARIS)
+        start, end = night_window(end_date)
         missions.tick(now)
-        rows = missions.night_report(int(start.timestamp()), min(now + 1, int(end.timestamp())))
+        rows = missions.night_report(start, min(now + 1, end))
         return "\n".join(row["detail"] for row in rows) or "Aucune alerte dans la plage de nuit."
     if command in {"/missions", "/alertes"}:
         missions.tick(now)

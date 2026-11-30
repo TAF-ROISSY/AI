@@ -7,6 +7,10 @@ from contextlib import closing
 from uuid import uuid4
 
 
+def external_alert_id(source, event_id):
+    return "external-" + hashlib.sha256(json.dumps([source, event_id]).encode()).hexdigest()
+
+
 class Missions:
     def __init__(self, path):
         self.path = path
@@ -93,7 +97,7 @@ class Missions:
         if (not isinstance(detail, str) or not 1 <= len(detail.strip()) <= 500
                 or type(now) is not int or type(priority) is not int or not 0 <= priority <= 4):
             raise ValueError("Alerte invalide")
-        key = "external-" + hashlib.sha256(json.dumps([source, event_id]).encode()).hexdigest()
+        key = external_alert_id(source, event_id)
         with closing(sqlite3.connect(self.path)) as db, db:
             result = db.execute("""
                 INSERT INTO mission (id, detail, due, priority, state, finished)
@@ -116,6 +120,12 @@ class Missions:
             else:
                 rows = db.execute("SELECT * FROM mission ORDER BY due DESC, id LIMIT 25")
             return [dict(row) for row in rows]
+
+    def night_count(self, start, end, *, exclude):
+        with closing(sqlite3.connect(self.path)) as db:
+            return db.execute("""
+                SELECT COUNT(*) FROM mission WHERE state='done' AND finished>=? AND finished<? AND id<>?
+            """, (start, end, exclude)).fetchone()[0]
 
     def night_report(self, start, end):
         with closing(sqlite3.connect(self.path)) as db:
