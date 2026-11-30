@@ -16,7 +16,7 @@ function worker(fetch) {
       addEventListener: (name, handler) => handlers.set(name, handler),
     },
     caches: {
-      keys: async () => ["jarvis-v28", "jarvis-v29", "another-app"],
+      keys: async () => ["jarvis-v29", "jarvis-v30", "another-app"],
       delete: async (name) => deleted.push(name),
       open: async () => ({ match: async () => fallback }),
     },
@@ -29,7 +29,7 @@ test("le cache hors ligne se limite à l'interface publique de JARVIS", async ()
   let activation;
   handlers.get("activate")({ waitUntil: (task) => { activation = task; } });
   await activation;
-  assert.deepEqual(deleted, ["jarvis-v28"]);
+  assert.deepEqual(deleted, ["jarvis-v29"]);
 
   function dispatch(path, headers = []) {
     let response;
@@ -326,4 +326,21 @@ test("le centre de commande montre les usages et les plafonds fournisseurs", () 
   assert.match(lines[4], /Connecteur OpenAI Responses : 0,45\s*€ confirmé, 0,30\s*€ réservé/);
   assert.match(lines[5], /Connecteur non renseigné/);
   assert.match(lines[1], /Plafond fixture : 0,60\s*€ disponibles sur 1,00\s*€/);
+});
+
+test("le clavier du réacteur ignore les répétitions sans faire défiler la page", () => {
+  const source = readFileSync("jarvis/index.html", "utf8");
+  const start = source.indexOf('  cv.addEventListener("keydown"');
+  let handler, activations = 0, prevented = 0;
+  vm.runInNewContext(source.slice(start, source.indexOf("\n  });", start) + 6), {
+    cv: {addEventListener: (_, listener) => { handler = listener; }},
+    toggleMic: () => { activations++; },
+  });
+  const press = (key, repeat) => handler({key, repeat, preventDefault: () => { prevented++; }});
+  press("Enter", false);
+  press(" ", false);
+  press(" ", true);
+  press("Tab", false);
+  assert.equal(activations, 2);
+  assert.equal(prevented, 3);
 });

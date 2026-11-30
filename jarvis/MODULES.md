@@ -10,7 +10,7 @@ Les pourcentages couvrent les critères listés pour chaque lot, à poids égal.
 - Réalisé : vues d'activité, de budget et d'état de configuration de l'accès dans le centre de commande.
 - Restant : recette visuelle et audio sur les appareils cibles.
 
-Avancement de ce lot : **80 % (4/5)**. Les tests automatisés couvrent le choix d'état et le format du solde. Les contrôles visuels des deux autres critères restent à vérifier sur appareils.
+Avancement de ce lot : **80 % (4/5)**. Les tests automatisés couvrent le choix d'état et le format du solde. Le code du module est terminé. Le dernier critère porte sur la recette visuelle et sonore sur appareils.
 
 ## JAR-002 · Multiplateforme
 
