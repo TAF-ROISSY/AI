@@ -110,6 +110,11 @@ class Preview(BaseHTTPRequestHandler):
                 session = self.path.removeprefix("/api/v1/sessions/")
                 self.send_json(200, {"items": self.server.conversations.history(session)})
             return
+        if self.path == "/api/v1/missions":
+            if self.authorized():
+                self.server.missions.tick(int(time.time()))
+                self.send_json(200, {"items": self.server.missions.list()})
+            return
         if self.path == "/api/v1/budget":
             if self.authorized():
                 self.send_json(200, self.server.budget.overview())

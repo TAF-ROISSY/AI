@@ -217,7 +217,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
   <h2 id="commandTitle">Centre de commande</h2>
   <p id="commandStatus" role="status"></p>
   <div class="command-links">
-    <button class="btn" data-prompt="/missions">Missions</button>
+    <button class="btn" id="commandMissions" aria-expanded="false" aria-controls="commandMissionPanel">Missions</button>
     <button class="btn" id="commandAlerts" aria-expanded="false" aria-controls="commandAlertPanel">Alertes</button>
     <button class="btn" data-prompt="/chercher">Mémoire</button>
     <button class="btn" data-prompt="/chercher-sens ">Recherche par sens</button>
@@ -228,6 +228,11 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     <button class="btn" id="commandConnections">Applications et réglages</button>
     <button class="btn" id="commandConversation">Conversation en cours</button>
   </div>
+  <section id="commandMissionPanel" class="command-detail" hidden aria-labelledby="commandMissionTitle">
+    <h3 id="commandMissionTitle">Missions</h3>
+    <p id="commandMissionStatus" role="status"></p>
+    <ul class="command-history" id="commandMissionItems"></ul>
+  </section>
   <section id="commandAlertPanel" class="command-detail" hidden aria-labelledby="commandAlertTitle">
     <h3 id="commandAlertTitle">Alertes non lues</h3>
     <p id="commandAlertsStatus" role="status"></p>
@@ -1324,6 +1329,8 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     $("commandDevicesStatus").textContent = "";
     $("commandSyncStatus").textContent = "";
     $("commandSessions").replaceChildren();
+    $("commandMissionPanel").hidden = true;
+    $("commandMissions").setAttribute("aria-expanded", "false");
     $("commandAlertPanel").hidden = true;
     $("commandAlerts").setAttribute("aria-expanded", "false");
     $("commandAlertItems").replaceChildren();
@@ -1517,20 +1524,64 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     }
   };
 
-  $("commandAlerts").onclick = async () => {
+  async function refreshMissions() {
+    const trigger = $("commandMissions"), status = $("commandMissionStatus"), list = $("commandMissionItems");
+    if (trigger.disabled) return;
+    if (!cfg().url || !cfg().key) {
+      status.textContent = "Configure l’accès pour consulter les missions.";
+      return;
+    }
+    trigger.disabled = true;
+    try {
+      const {items} = await api("/api/v1/missions");
+      const labels = {scheduled: "Planifiée", done: "Terminée", cancelled: "Annulée"};
+      const rows = items.slice(0, 25).filter((item) => item && typeof item.detail === "string"
+        && typeof item.id === "string" && Object.hasOwn(labels, item.state)).map((item) => {
+        const row = document.createElement("li");
+        row.textContent = `${labels[item.state]} · ${item.detail} · ${item.id}`;
+        return row;
+      });
+      list.replaceChildren(...rows);
+      status.textContent = rows.length ? "" : "Aucune mission.";
+    } catch {
+      status.textContent = "Synchronisation des missions indisponible.";
+    } finally {
+      trigger.disabled = false;
+    }
+  }
+  $("commandMissions").onclick = () => {
+    $("commandMissionPanel").hidden = false;
+    $("commandMissions").setAttribute("aria-expanded", "true");
+    $("commandMissionItems").replaceChildren();
+    $("commandMissionStatus").textContent = "Chargement…";
+    refreshMissions();
+  };
+  function refreshOpenMissions() {
+    if (navigator.onLine && !document.hidden && commandCenter.open && !$("commandMissionPanel").hidden) refreshMissions();
+  }
+  document.addEventListener("visibilitychange", refreshOpenMissions);
+  addEventListener("online", refreshOpenMissions);
+  setInterval(refreshOpenMissions, 15000);
+
+  let writingAlert = false;
+  async function refreshCommandAlerts(background = false) {
     const trigger = $("commandAlerts"), status = $("commandAlertsStatus");
     const list = $("commandAlertItems");
+    if (trigger.disabled || writingAlert) return;
     $("commandAlertPanel").hidden = false;
     trigger.setAttribute("aria-expanded", "true");
-    list.replaceChildren();
+    if (!background) list.replaceChildren();
     if (!cfg().url || !cfg().key) {
       status.textContent = "Configure l’accès pour consulter les alertes.";
       return;
     }
     trigger.disabled = true;
-    status.textContent = "Chargement des alertes…";
+    if (!background) status.textContent = "Chargement des alertes…";
     try {
       const {items} = await api("/api/v1/alerts");
+      if (!commandCenter.open || $("commandAlertPanel").hidden) return;
+      if (background && (writingAlert || list.contains(document.activeElement))) return;
+      const rows = [];
       for (const item of items.slice(0, 25)) {
         if (!item || typeof item.detail !== "string" || typeof item.id !== "string"
             || !/^[a-z0-9-]{1,80}$/.test(item.id)) continue;
@@ -1542,6 +1593,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
         read.textContent = "Marquer comme lue";
         read.onclick = async () => {
           read.disabled = true;
+          writingAlert = true;
           try {
             await api(`/api/v1/alerts/${encodeURIComponent(item.id)}/read`, {method: "POST"});
             row.remove();
@@ -1550,18 +1602,30 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
           } catch {
             status.textContent = "Impossible de marquer cette alerte comme lue.";
             read.disabled = false;
+          } finally {
+            writingAlert = false;
           }
         };
         row.append(text, read);
-        list.append(row);
+        rows.push(row);
       }
-      status.textContent = list.children.length ? "" : "Aucune alerte non lue.";
+      list.replaceChildren(...rows);
+      status.textContent = rows.length ? "" : "Aucune alerte non lue.";
     } catch {
       status.textContent = "Le fil d’alertes est indisponible sur ce serveur.";
     } finally {
       trigger.disabled = false;
     }
-  };
+  }
+  $("commandAlerts").onclick = () => refreshCommandAlerts();
+  function refreshOpenAlerts() {
+    if (navigator.onLine && !document.hidden && commandCenter.open && !$("commandAlertPanel").hidden) {
+      refreshCommandAlerts(true);
+    }
+  }
+  document.addEventListener("visibilitychange", refreshOpenAlerts);
+  addEventListener("online", refreshOpenAlerts);
+  setInterval(refreshOpenAlerts, 15000);
   $("commandRecent").onclick = async () => {
     const status = $("commandSyncStatus"), list = $("commandSessions"), button = $("commandRecent");
     if (busy || !cfg().url || !cfg().key) { status.textContent = "Connexion requise et dialogue au repos."; return; }

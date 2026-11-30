@@ -128,7 +128,14 @@ class PreviewTest(unittest.TestCase):
                 with self.assertRaises(HTTPError) as unauthorized:
                     request(base, path, "", key="invalid")
                 self.assertEqual(unauthorized.exception.code, 401)
-                self.assertIn("mission_id", json.loads(request(base, path, "")))
+                mission = json.loads(request(base, path, ""))["mission_id"]
+                second_device = json.loads(request(base, "/api/v1/auth/session", ""))["token"]
+                items = json.loads(request(base, "/api/v1/missions", key="", bearer=second_device))["items"]
+                shared = next(item for item in items if item["id"] == mission)
+                self.assertEqual((shared["detail"], shared["state"]), ("Valider", "scheduled"))
+                with self.assertRaises(HTTPError) as forbidden:
+                    request(base, "/api/v1/missions", key="")
+                self.assertEqual(forbidden.exception.code, 401)
                 with self.assertRaises(HTTPError) as replay:
                     request(base, path, "")
                 self.assertEqual(replay.exception.code, 409)

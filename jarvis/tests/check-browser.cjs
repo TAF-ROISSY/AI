@@ -117,11 +117,20 @@ function audioFixture() {
     await until(() => run('document.getElementById("state").textContent === "PRÊT" && !document.getElementById("caption").textContent'));
     await run('document.getElementById("openCommand").click(); document.getElementById("commandAlerts").click(); true');
     await until(() => run('document.getElementById("commandAlertItems").textContent.includes("Contrôle navigateur")'));
+    await run('document.getElementById("commandMissions").click(); true');
+    await until(() => run('document.getElementById("commandMissionItems").textContent.includes("Contrôle navigateur")'));
     // Horloge de recette fixe pour vérifier le comportement pendant la plage active.
     await run('window.Date = class extends Date { constructor(...args) { super(...(args.length ? args : ["2026-11-29T11:00:00Z"])); } }; document.getElementById("alertNotify").click(); true');
     await until(() => run('navigator.serviceWorker.getRegistration().then(r => r.getNotifications()).then(n => n.some(x => x.tag === "jarvis-urgent" && !x.body.includes("Contrôle navigateur")))'));
     await run('document.querySelector("#commandAlertItems button").click(); true');
     await until(() => run('document.getElementById("commandAlertsStatus").textContent === "Aucune alerte non lue."'));
+    const sharedHeaders = {"Content-Type":"application/json","X-Jarvis-Key":"browser-fixture-local"};
+    const addedElsewhere = await fetch(origin + "/api/v1/chat", {method:"POST", headers:sharedHeaders,
+      body:JSON.stringify({message:"/rappel 0 Alerte ajoutée sur une autre session"})});
+    assert.equal(addedElsewhere.status, 200);
+    await run('dispatchEvent(new Event("online")); true');
+    await until(() => run('document.getElementById("commandAlertItems").textContent.includes("Alerte ajoutée sur une autre session")'));
+
     await run(`(() => {
       const send = window.fetch.bind(window);
       let polls = 0;
