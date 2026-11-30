@@ -20,8 +20,9 @@ curl -fsS --noproxy '*' --max-time 2 -H 'X-Jarvis-Key: staging-fixture' "$base/a
   python3 -c 'import json, sys; sys.exit(json.load(sys.stdin)["monthly_remaining_cents"] != 2000)'
 sudo test -f /var/lib/jarvis-staging/jarvis.sqlite
 
+chat_key=staging-fixture
 chat() {
-  curl -fsS --noproxy '*' --max-time 3 -H 'X-Jarvis-Key: staging-fixture' \
+  curl -fsS --noproxy '*' --max-time 3 -H "X-Jarvis-Key: $chat_key" \
     -H 'Content-Type: application/json' --data "$1" "$base/api/v1/chat"
 }
 
@@ -57,8 +58,9 @@ sudo install -m 0600 -o jarvis-staging "$scratch/backup.sqlite" "$review/backup.
   --candidate "$review/approval.json" --allow-file jarvis/index.html --approved-sha256 "$digest"
  sudo -u jarvis-staging /usr/bin/python3 -B -m jarvis.server.staging_release --root "$review" select \
   --approved-sha256 "$digest" --expected-current none)
-sudo install -m 0600 /dev/null /etc/jarvis/reviewed.env
-printf '%s\n' 'JARVIS_PREVIEW_KEY=staging-fixture' | sudo tee /etc/jarvis/reviewed.env >/dev/null
+chat_key=reviewed-fixture-no-real-secret
+sudo install -m 0600 /dev/null /etc/jarvis/reviewed.key
+printf '%s\n' "$chat_key" | sudo tee /etc/jarvis/reviewed.key >/dev/null
 sudo install -m 0644 jarvis/deploy/systemd/jarvis-reviewed.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start jarvis-reviewed.service

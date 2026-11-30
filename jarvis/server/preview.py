@@ -17,6 +17,7 @@ from .approvals import Approvals
 from .budget import Budget, BudgetExceeded, configured_provider_limits
 from .connectors import ConnectorPolicy, Connectors, Operation
 from .conversations import Conversations
+from .credentials import owner_key
 from .devices import Devices
 from .embeddings import configured_embeddings
 from .executive import Executive, configured_executive, draft_reply
@@ -638,10 +639,8 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--database", type=Path, required=True)
     args = parser.parse_args()
-    key = os.environ.get("JARVIS_PREVIEW_KEY")
-    if not key:
-        parser.error("Définir JARVIS_PREVIEW_KEY avant le démarrage")
     try:
+        key = owner_key(os.environ)
         owner = Owner(PREVIEW_OWNER["iss"], PREVIEW_OWNER["sub"])
         routes = configured_routes(os.environ)
         provider_limits = configured_provider_limits(os.environ)

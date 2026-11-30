@@ -64,6 +64,6 @@ Pour le bilan nocturne, adapter puis installer `jarvis-nightly-report.service` e
 
 ### Démarrer une version approuvée en recette
 
-L’unité facultative `jarvis-reviewed.service` utilise le compte `jarvis-staging` et écoute sur la boucle locale au port 8767. Préparer `/var/lib/jarvis-reviewed` en mode 0700 sous ce compte, ainsi que `/etc/jarvis/reviewed.env` en mode 0600 sous root avec une clé de recette dédiée. Préparer et sélectionner l’archive approuvée avec `jarvis.server.staging_release` avant tout démarrage. L’unité ouvre `memory.sqlite` depuis le répertoire sélectionné par `current`.
+L’unité facultative `jarvis-reviewed.service` utilise le compte `jarvis-staging` et écoute sur la boucle locale au port 8767. Préparer `/var/lib/jarvis-reviewed` en mode 0700 sous ce compte, ainsi que `/etc/jarvis/reviewed.key` en mode 0600 sous root avec une clé de recette dédiée, seule sur sa ligne. systemd remet cette clé au service avec `LoadCredential`. Préparer et sélectionner l’archive approuvée avec `jarvis.server.staging_release` avant tout démarrage. L’unité ouvre `memory.sqlite` depuis le répertoire sélectionné par `current`.
 
 Après avoir installé l’unité, utiliser `sudo systemctl start jarvis-reviewed.service`, puis contrôler `/health` et un parcours authentifié. Pour un retour arrière, arrêter ce service de recette, sélectionner l’empreinte précédente en indiquant l’empreinte active attendue, puis redémarrer et vérifier les données. Chaque copie conserve sa propre base. Les écritures effectuées dans une version ne sont pas transférées à l’autre.
