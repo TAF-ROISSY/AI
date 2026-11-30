@@ -131,6 +131,11 @@ class Preview(BaseHTTPRequestHandler):
             if self.authorized():
                 self.send_json(200, {"operations": self.server.connectors.available({"missions:read"})})
             return
+        if self.path == "/api/v1/connectors/policy":
+            if self.authorized():
+                enabled = "missions.list" in self.server.connectors.available({"missions:read"})
+                self.send_json(200, {"operation": "missions.list", "enabled": enabled})
+            return
         if self.path == "/api/v1/actions":
             if self.authorized():
                 self.send_json(200, self.server.approvals.unresolved(PREVIEW_OWNER, int(time.time())))

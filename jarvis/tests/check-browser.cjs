@@ -130,6 +130,15 @@ function audioFixture() {
     await run('document.querySelector("#commandAlertItems button").click(); true');
     await until(() => run('document.getElementById("commandAlertsStatus").textContent === "Aucune alerte non lue."'));
     const sharedHeaders = {"Content-Type":"application/json","X-Jarvis-Key":"browser-fixture-local"};
+    await run('document.getElementById("commandConnectors").open = true; true');
+    await until(() => run('document.getElementById("connectorPolicyStatus").textContent === "Connecteur de missions actif."'));
+    await run('document.getElementById("connectorPolicyToggle").click(); true');
+    await until(() => run('document.getElementById("connectorPolicyStatus").textContent === "Connecteur de missions suspendu."'));
+    const policy = await fetch(origin + "/api/v1/connectors/policy", {headers:sharedHeaders});
+    assert.equal((await policy.json()).enabled, false);
+    await run('document.getElementById("connectorPolicyToggle").click(); true');
+    await until(() => run('document.getElementById("connectorPolicyStatus").textContent === "Connecteur de missions actif."'));
+
     await run(`(() => {
       localStorage.setItem("jarvis.session", ${JSON.stringify(sharedSession)});
       document.getElementById("commandHistory").closest("details").open = true;

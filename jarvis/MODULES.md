@@ -301,3 +301,5 @@ Après sélection d’un fil serveur, son historique ouvert dans le centre de co
 **JAR-006 et JAR-011 · Bilan nocturne.** Une commande publie dans le fil privé le nombre d’alertes de la dernière nuit terminée. Les unités systemd déclenchent le bilan à 7 h, heure de Paris. Les tests vérifient le changement d’heure et la déduplication. L’activation planifiée sur l’hôte privé reste à valider.
 
 **JAR-010 · Révocation persistante du connecteur de missions.** L’API réservée au propriétaire peut suspendre ou réactiver la lecture par connecteur. Le registre REST et la session MCP relisent le même réglage SQLite avant chaque appel. Les tests vérifient le refus sans autorisation, la disparition du catalogue, le refus d’un appel direct et le maintien de la restriction de démarrage. Les permissions par compte et le serveur privé restent à intégrer.
+
+**JAR-010 · Commande propriétaire.** Le centre de commande lit et modifie l’état persistant du connecteur de missions. Chrome vérifie la suspension et la réactivation avec le serveur HTTP local. La configuration par compte et l’intégration sur le serveur privé restent ouvertes.

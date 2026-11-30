@@ -272,6 +272,11 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       <button class="btn" type="button" id="commandEraseToken">Effacer de l’écran</button>
     </div>
   </details>
+  <details class="command-detail" id="commandConnectors">
+    <summary>Connecteurs</summary>
+    <p id="connectorPolicyStatus" role="status"></p>
+    <button class="btn" type="button" id="connectorPolicyToggle" disabled>Lecture des missions (REST et MCP)</button>
+  </details>
   <form method="dialog"><button class="btn">Fermer</button></form>
 </dialog>
 
@@ -1359,6 +1364,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       activeReports.size ? `${activeReports.size} rapport(s) en cours` : "Aucun rapport en cours";
     $("commandModel").textContent = $("modelInfo").textContent || "Aucun modèle utilisé dans ce fil.";
     commandCenter.showModal();
+    if ($("commandConnectors").open) updateConnectorPolicy();
   };
   async function refreshCommandHistory(background = false) {
     const button = $("commandSync"), status = $("commandSyncStatus");
@@ -1865,6 +1871,40 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
       button.disabled = false;
     }
   };
+
+  const connectorPolicyButton = $("connectorPolicyToggle");
+  let connectorPolicyEnabled, checkingConnectorPolicy = false;
+  async function updateConnectorPolicy(enabled) {
+    if (checkingConnectorPolicy) return;
+    checkingConnectorPolicy = true;
+    const status = $("connectorPolicyStatus");
+    connectorPolicyButton.disabled = true;
+    try {
+      const options = {withConnectors: false};
+      if (typeof enabled === "boolean") {
+        options.method = "POST";
+        options.body = {operation: "missions.list", enabled};
+      }
+      const result = await api("/api/v1/connectors/policy", options);
+      if (result.operation !== "missions.list" || typeof result.enabled !== "boolean") throw new Error();
+      connectorPolicyEnabled = result.enabled;
+      connectorPolicyButton.textContent = result.enabled ? "Suspendre la lecture REST et MCP" : "Réactiver la lecture REST et MCP";
+      status.textContent = result.enabled ? "Connecteur de missions actif." : "Connecteur de missions suspendu.";
+    } catch {
+      connectorPolicyEnabled = undefined;
+      connectorPolicyButton.textContent = "Actualiser l’état du connecteur";
+      status.textContent = "État du connecteur indisponible.";
+    } finally {
+      checkingConnectorPolicy = false;
+      connectorPolicyButton.disabled = false;
+    }
+  }
+  $("commandConnectors").addEventListener("toggle", () => {
+    if ($("commandConnectors").open && commandCenter.open) updateConnectorPolicy();
+  });
+  connectorPolicyButton.onclick = () => updateConnectorPolicy(
+    typeof connectorPolicyEnabled === "boolean" ? !connectorPolicyEnabled : undefined
+  );
 
   $("commandDevices").onclick = async () => {
     const button = $("commandDevices"), status = $("commandDevicesStatus"), list = $("commandDeviceItems");
