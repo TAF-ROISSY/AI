@@ -77,7 +77,12 @@ class Preview(BaseHTTPRequestHandler):
 
     def authorized(self):
         if self.headers.get("Authorization"):
-            if self.server.owner_sessions.valid(self.bearer(), int(time.time())):
+            token, now = self.bearer(), int(time.time())
+            if self.server.owner_sessions.valid(token, now):
+                return True
+            if (self.command, self.path) in {
+                ("GET", "/api/v1/connectors"), ("POST", "/api/v1/connectors/missions.list")
+            } and self.server.owner_sessions.valid(token, now, scope="missions:read"):
                 return True
         elif self.owner_key_valid():
             return True
@@ -182,12 +187,16 @@ class Preview(BaseHTTPRequestHandler):
         return data
 
     def do_POST(self):
-        if self.path == "/api/v1/auth/session":
+        if self.path in {"/api/v1/auth/session", "/api/v1/auth/connector-session"}:
             if not self.owner_key_valid():
                 self.send_json(401, {"detail": "Clé propriétaire requise"})
                 return
-            token, expires = self.server.owner_sessions.issue(int(time.time()))
-            self.send_json(201, {"token": token, "expires": expires})
+            scope = "missions:read" if self.path.endswith("/connector-session") else "owner"
+            token, expires = self.server.owner_sessions.issue(int(time.time()), scope=scope)
+            response = {"token": token, "expires": expires}
+            if scope != "owner":
+                response["scope"] = scope
+            self.send_json(201, response)
             return
         if self.path == "/api/v1/auth/session/revoke":
             if self.server.owner_sessions.revoke(self.bearer()):

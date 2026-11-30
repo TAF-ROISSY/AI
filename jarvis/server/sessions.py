@@ -14,33 +14,53 @@ class Sessions:
     def __init__(self, path):
         self.path = path
         with closing(sqlite3.connect(path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
             db.execute("""
                 CREATE TABLE IF NOT EXISTS owner_session (
                     digest TEXT PRIMARY KEY, expires INTEGER NOT NULL
                 )
             """)
 
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS mission_connector_session (
+                    digest TEXT PRIMARY KEY, expires INTEGER NOT NULL
+                )
+            """)
+
+    @staticmethod
+    def _table(scope):
+        if scope == "owner":
+            return "owner_session"
+        if scope == "missions:read":
+            return "mission_connector_session"
+        raise ValueError("Périmètre de session inconnu")
+
     @staticmethod
     def digest(token):
         return hashlib.sha256(token.encode("ascii")).hexdigest()
 
-    def issue(self, now):
+    def issue(self, now, *, scope="owner"):
+        table = self._table(scope)
         token = secrets.token_urlsafe(32)
         expires = now + SESSION_LIFETIME
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute("DELETE FROM owner_session WHERE expires<=?", (now,))
-            db.execute("INSERT INTO owner_session VALUES (?,?)", (self.digest(token), expires))
+            db.execute(f"DELETE FROM {table} WHERE expires<=?", (now,))
+            db.execute(f"INSERT INTO {table} (digest,expires) VALUES (?,?)", (self.digest(token), expires))
         return token, expires
 
-    def valid(self, token, now):
+    def valid(self, token, now, *, scope="owner"):
         if not isinstance(token, str) or not TOKEN.fullmatch(token):
             return False
+        table = self._table(scope)
         with closing(sqlite3.connect(self.path)) as db:
-            return db.execute("SELECT 1 FROM owner_session WHERE digest=? AND expires>?",
+            return db.execute(f"SELECT 1 FROM {table} WHERE digest=? AND expires>?",
                               (self.digest(token), now)).fetchone() is not None
 
     def revoke(self, token):
         if not isinstance(token, str) or not TOKEN.fullmatch(token):
             return False
         with closing(sqlite3.connect(self.path)) as db, db:
-            return db.execute("DELETE FROM owner_session WHERE digest=?", (self.digest(token),)).rowcount == 1
+            digest = self.digest(token)
+            owner = db.execute("DELETE FROM owner_session WHERE digest=?", (digest,)).rowcount
+            connector = db.execute("DELETE FROM mission_connector_session WHERE digest=?", (digest,)).rowcount
+            return bool(owner or connector)

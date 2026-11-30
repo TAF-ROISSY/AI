@@ -81,6 +81,22 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(blocked.exception.code, 403)
                 update_policy({**disabled, "enabled": True})
                 self.assertEqual(json.loads(request(base, "/api/v1/connectors/missions.list", ""))["items"], [])
+                scoped = json.loads(request(base, "/api/v1/auth/connector-session", ""))
+                self.assertEqual(scoped["scope"], "missions:read")
+                token = scoped["token"]
+                self.assertEqual(json.loads(request(base, "/api/v1/connectors", key="", bearer=token)),
+                                 {"operations": ["missions.list"]})
+                self.assertEqual(json.loads(request(base, "/api/v1/connectors/missions.list", "", key="", bearer=token)),
+                                 {"items": []})
+                for private in ("/api/v1/budget", "/api/v1/missions", "/api/v1/connectors/policy"):
+                    with self.assertRaises(HTTPError) as denied:
+                        request(base, private, key="", bearer=token)
+                    self.assertEqual(denied.exception.code, 401)
+                self.assertTrue(json.loads(request(base, "/api/v1/auth/session/revoke", "", key="", bearer=token))["revoked"])
+                with self.assertRaises(HTTPError) as withdrawn:
+                    request(base, "/api/v1/connectors", key="", bearer=token)
+                self.assertEqual(withdrawn.exception.code, 401)
+
 
                 with self.assertRaises(HTTPError) as rejected:
                     request(base, "/api/v1/chat", "/noter Refusée", key="bad")
