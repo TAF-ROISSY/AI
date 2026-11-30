@@ -25,6 +25,32 @@ class Missions:
                 db.execute("ALTER TABLE mission ADD COLUMN repeat_seconds INTEGER")
             db.execute("CREATE INDEX IF NOT EXISTS mission_queue ON mission(state, due)")
 
+    def record_host_health(self, failed_checks, now):
+        """Publie les transitions de supervision en une seule transaction."""
+        failed = ", ".join(sorted(failed_checks))
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS host_health (
+                    singleton INTEGER PRIMARY KEY CHECK (singleton = 1), failed TEXT NOT NULL
+                )
+            """)
+            previous = db.execute("SELECT failed FROM host_health WHERE singleton=1").fetchone()
+            if failed == (previous[0] if previous else ""):
+                return False
+            db.execute("""
+                INSERT INTO host_health VALUES (1, ?)
+                ON CONFLICT(singleton) DO UPDATE SET failed=excluded.failed
+            """, (failed,))
+            detail = f"Supervision JARVIS : contrôles en échec ({failed})." if failed else (
+                "Supervision JARVIS : contrôles rétablis."
+            )
+            db.execute("""
+                INSERT INTO mission (id, detail, due, priority, state, finished)
+                VALUES (?, ?, ?, ?, 'done', ?)
+            """, (uuid4().hex, detail, now, 2, now))
+            return True
+
     def schedule(self, detail, due, priority=2, *, repeat_seconds=None):
         detail = detail.strip()
         if not detail or len(detail) > 500:

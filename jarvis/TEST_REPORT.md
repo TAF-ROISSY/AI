@@ -50,3 +50,5 @@ Ventilation par connecteur IA — 101 tests locaux réussis (18 JavaScript et 83
 Rapprochement des coûts — 103 tests locaux réussis (18 JavaScript et 85 Python), et recette Chrome réussie. La commande réelle est lancée sur une base SQLite temporaire et un relevé fictif. Elle signale un écart, une réservation et un relevé manquant, puis confirme la concordance après règlement. Le test vérifie que la première lecture conserve la base à l’identique. Aucun relevé réel ni appel payant utilisé.
 
 Diagnostic hôte — 105 tests locaux réussis (18 JavaScript et 87 Python). Le test démarre un vrai serveur HTTP de recette et vérifie sa santé, la base créée et le volume. Un deuxième test exécute la commande sur un dossier temporaire et vérifie le code d’échec en cas de base absente et de seuil disque impossible, sans créer de fichier SQLite. Aucun service AWS utilisé.
+
+Surveillance périodique — 106 tests locaux réussis (18 JavaScript et 88 Python). Cinq processus distincts simulent un état sain, deux échecs identiques et deux rétablissements identiques. Le fil conserve une alerte d’échec et une alerte de rétablissement. Aucun service AWS utilisé.

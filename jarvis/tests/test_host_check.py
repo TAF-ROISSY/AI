@@ -38,3 +38,30 @@ class HostCheckTest(unittest.TestCase):
             self.assertFalse(checks["sqlite"]["ok"])
             self.assertFalse(checks["disk"]["ok"])
             self.assertFalse(database.exists())
+
+    def test_published_failure_and_recovery_are_durable_across_invocations(self):
+        from jarvis.server.budget import Budget
+        from jarvis.server.missions import Missions
+
+        with TemporaryDirectory() as directory:
+            database = Path(directory) / "jarvis.sqlite"
+            Budget(database)
+            Missions(database)
+            command = [sys.executable, "-m", "jarvis.server.host_check", "--database",
+                       str(database), "--publish", "--minimum-free-mib"]
+
+            def run(limit, expected_code, expected_alert):
+                completed = subprocess.run([*command, limit], capture_output=True, check=False)
+                self.assertEqual(completed.returncode, expected_code, completed.stderr)
+                self.assertEqual(json.loads(completed.stdout)["publication"],
+                                 {"ok": True, "alert_created": expected_alert})
+
+            run("1", 0, False)
+            run("1000000000000", 1, True)
+            run("1000000000000", 1, False)
+            run("1", 0, True)
+            run("1", 0, False)
+            self.assertCountEqual([row["detail"] for row in Missions(database).list(inbox=True)], [
+                "Supervision JARVIS : contrôles en échec (disk).",
+                "Supervision JARVIS : contrôles rétablis.",
+            ])

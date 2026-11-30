@@ -8,6 +8,9 @@ import json
 from pathlib import Path
 import shutil
 import sqlite3
+from time import time
+
+from .missions import Missions
 
 REQUIRED_TABLES = {"ai_usage", "mission"}
 MIB = 1024 * 1024
@@ -62,11 +65,21 @@ def main():
     parser.add_argument("--port", type=int, help="Port du service JARVIS sur 127.0.0.1")
     parser.add_argument("--require-push", action="store_true")
     parser.add_argument("--require-calendar", action="store_true")
+    parser.add_argument("--publish", action="store_true", help="Publier les transitions dans le fil privé")
     args = parser.parse_args()
     if args.minimum_free_mib < 1 or (args.port is not None and not 1 <= args.port <= 65535):
         parser.error("Seuil disque ou port invalide")
     report = inspect_host(args.database, minimum_free_mib=args.minimum_free_mib, port=args.port,
                           push=args.require_push, calendar=args.require_calendar)
+    if args.publish:
+        report["publication"] = {"ok": False}
+        if report["checks"]["sqlite"]["ok"]:
+            failures = [name for name, check in report["checks"].items() if not check["ok"]]
+            try:
+                changed = Missions(args.database).record_host_health(failures, int(time()))
+                report["publication"] = {"ok": True, "alert_created": changed}
+            except sqlite3.Error:
+                report["ok"] = False
     print(json.dumps(report, indent=2))
     return 0 if report["ok"] else 1
 
