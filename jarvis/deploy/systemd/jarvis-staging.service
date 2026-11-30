@@ -1,0 +1,23 @@
+[Unit]
+Description=JARVIS en préproduction privée
+
+[Service]
+Type=exec
+User=jarvis-staging
+Group=jarvis-staging
+WorkingDirectory=/opt/jarvis-staging
+EnvironmentFile=/etc/jarvis/staging.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+StateDirectory=jarvis-staging
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -m jarvis.server.preview --port 8766 --database /var/lib/jarvis-staging/jarvis.sqlite
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -51,3 +51,9 @@ systemctl list-timers jarvis-host-check.timer
 ```
 
 Le minuteur relance le contrôle cinq minutes après chaque exécution. Le rapport du service reste dans le journal systemd si le serveur HTTP ou SQLite est indisponible. Retirer la surveillance avec `sudo systemctl disable --now jarvis-host-check.timer`.
+
+### Démarrer la préproduction privée
+
+L’unité `jarvis/deploy/systemd/jarvis-staging.service` attend un paquet vérifié sous `/opt/jarvis-staging` et un compte système dédié `jarvis-staging` portant le groupe du même nom. Elle crée le répertoire de données privé `/var/lib/jarvis-staging` et utilise le port de boucle locale 8766. Adapter l’interpréteur Python si des dépendances sont installées dans un environnement virtuel. Utiliser une base dédiée ou une copie de recette autorisée.
+
+Préparer `/etc/jarvis/staging.env` avec le propriétaire root et des permissions 0600. Y renseigner uniquement `JARVIS_PREVIEW_KEY`, avec une clé privée générée pour cette recette. Installer l’unité sous `/etc/systemd/system/`, exécuter `sudo systemctl daemon-reload` puis `sudo systemctl start jarvis-staging.service`. Vérifier `curl --fail http://127.0.0.1:8766/health` et le journal avec `sudo journalctl -u jarvis-staging.service`. Pour accéder au navigateur depuis un autre appareil, utiliser un tunnel SSH autorisé vers ce port. L’activation au démarrage et le raccordement des comptes de recette se décident après ces vérifications.
