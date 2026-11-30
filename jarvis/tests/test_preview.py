@@ -63,6 +63,25 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(json.loads(request(base, "/api/v1/connectors")), {"operations": ["missions.list"]})
                 result = json.loads(request(base, "/api/v1/connectors/missions.list", ""))
                 self.assertEqual(result["items"], [])
+                policy = "/api/v1/connectors/policy"
+                disabled = {"operation": "missions.list", "enabled": False}
+                def update_policy(body, key="test-key"):
+                    change = Request(base + policy, data=json.dumps(body).encode(),
+                                     headers={"X-Jarvis-Key": key, "Content-Type": "application/json"})
+                    with urlopen(change, timeout=2) as response:
+                        return json.load(response)
+
+                with self.assertRaises(HTTPError) as forbidden:
+                    update_policy(disabled, key="bad")
+                self.assertEqual(forbidden.exception.code, 401)
+                self.assertEqual(update_policy(disabled), disabled)
+                self.assertEqual(json.loads(request(base, "/api/v1/connectors")), {"operations": []})
+                with self.assertRaises(HTTPError) as blocked:
+                    request(base, "/api/v1/connectors/missions.list", "")
+                self.assertEqual(blocked.exception.code, 403)
+                update_policy({**disabled, "enabled": True})
+                self.assertEqual(json.loads(request(base, "/api/v1/connectors/missions.list", ""))["items"], [])
+
                 with self.assertRaises(HTTPError) as rejected:
                     request(base, "/api/v1/chat", "/noter Refusée", key="bad")
                 self.assertEqual(rejected.exception.code, 401)

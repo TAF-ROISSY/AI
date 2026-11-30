@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from .approvals import Approvals
 from .budget import Budget, BudgetExceeded, configured_provider_limits
-from .connectors import Connectors, Operation
+from .connectors import ConnectorPolicy, Connectors, Operation
 from .conversations import Conversations
 from .devices import Devices
 from .embeddings import configured_embeddings
@@ -280,10 +280,26 @@ class Preview(BaseHTTPRequestHandler):
                 method(PREVIEW_OWNER)
                 self.send_json(200, {"stopped": operation == "stop"})
             return
+        if self.path == "/api/v1/connectors/policy":
+            try:
+                data = self.read_object()
+                if data.get("operation") != "missions.list" or type(data.get("enabled")) is not bool:
+                    raise ValueError()
+            except ValueError:
+                self.send_json(400, {"detail": "Règle de connecteur invalide"})
+            else:
+                enabled = data["enabled"]
+                self.server.connector_policy.set_enabled("missions.list", enabled)
+                print(json.dumps({"actor": PREVIEW_OWNER["sub"], "operation": "missions.list",
+                                  "event": "enabled" if enabled else "disabled"}), file=sys.stderr, flush=True)
+                self.send_json(200, {"operation": "missions.list", "enabled": enabled})
+            return
         if self.path == "/api/v1/connectors/missions.list":
             try:
                 items = self.server.connectors.invoke("missions.list", {}, actor="preview",
                                                       permissions={"missions:read"})
+            except PermissionError:
+                self.send_json(403, {"detail": "Connecteur désactivé"})
             except OSError:
                 self.send_json(503, {"detail": "Journal local indisponible"})
             else:
@@ -576,10 +592,12 @@ def make_server(port, key, database, *, routes=(), push=None, push_public_key=No
             return {"task_id": target.graph.create_task(PREVIEW_OWNER, data["list_id"], data["title"])}
 
         operations["todo.create"] = Operation("todo:write", create_todo)
+    server.connector_policy = ConnectorPolicy(database)
     server.connectors = Connectors(
         operations,
         lambda actor, name, event: print(json.dumps({"actor": actor, "operation": name, "event": event}),
                                           file=sys.stderr, flush=True),
+        policy=server.connector_policy,
     )
     owner = Owner(PREVIEW_OWNER["iss"], PREVIEW_OWNER["sub"])
     server.approvals = Approvals(database, owner, server.connectors)

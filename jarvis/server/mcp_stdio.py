@@ -2,19 +2,20 @@
 
 import argparse
 import json
+import sqlite3
 import sys
 from pathlib import Path
 
-from .connectors import Connectors, Operation
+from .connectors import ConnectorPolicy, Connectors, Operation
 from .missions import Missions
 
 
 class Session:
-    def __init__(self, missions, *, disabled=()):
+    def __init__(self, missions, *, disabled=(), policy=None):
         def audit(actor, name, event):
             print(json.dumps({"actor": actor, "operation": name, "event": event}), file=sys.stderr, flush=True)
-        self.registry = Connectors({"missions_list": Operation("missions:read", lambda _: missions.list())},
-                                   audit, disabled=disabled)
+        self.registry = Connectors({"missions.list": Operation("missions:read", lambda _: missions.list())},
+                                   audit, disabled={"missions.list"} if "missions_list" in disabled else (), policy=policy)
         self.permissions = {"missions:read"}
         self.state = "new"
 
@@ -45,7 +46,7 @@ class Session:
                       if self.registry.available(self.permissions) else []}
         elif params.get("name") == "missions_list" and params.get("arguments", {}) == {}:
             try:
-                rows = self.registry.invoke("missions_list", {}, actor="stdio", permissions=self.permissions)
+                rows = self.registry.invoke("missions.list", {}, actor="stdio", permissions=self.permissions)
             except (PermissionError, OSError):
                 return self.error(identity, -32000, "Outil indisponible")
             result = {"content": [{"type": "text", "text": json.dumps(rows, ensure_ascii=False)}]}
@@ -65,7 +66,8 @@ def main():
     args = parser.parse_args()
     if not args.database.is_file():
         parser.error("Base locale introuvable")
-    session = Session(Missions(args.database), disabled={"missions_list"} if args.disable_missions else ())
+    session = Session(Missions(args.database), disabled={"missions_list"} if args.disable_missions else (),
+                      policy=ConnectorPolicy(args.database))
     while line := sys.stdin.buffer.readline(65537):
         if len(line) > 65536:
             break
@@ -74,7 +76,10 @@ def main():
         except ValueError:
             response = session.error(None, -32700, "JSON invalide")
         else:
-            response = session.dispatch(request)
+            try:
+                response = session.dispatch(request)
+            except sqlite3.Error:
+                response = session.error(request.get("id"), -32000, "Registre local indisponible")
         if response is not None:
             print(json.dumps(response, ensure_ascii=True), flush=True)
 

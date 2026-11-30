@@ -58,3 +58,29 @@ class McpTest(unittest.TestCase):
             self.assertEqual([reply["id"] for reply in replies], [1, 2])
             self.assertIn("Vérifier le dossier", replies[1]["result"]["content"][0]["text"])
             self.assertIn('"event": "completed"', result.stderr)
+
+    def test_running_session_reads_persistent_policy_on_each_call(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from jarvis.server.connectors import ConnectorPolicy
+
+        with TemporaryDirectory() as directory:
+            database = Path(directory) / "policy.sqlite"
+            policy = ConnectorPolicy(database)
+            missions = Mock()
+            missions.list.return_value = []
+            connection = Session(missions, policy=policy)
+            connection.state = "ready"
+            base = {"jsonrpc": "2.0", "id": 1}
+            listing = {**base, "method": "tools/list"}
+            call = {**base, "method": "tools/call", "params": {"name": "missions_list"}}
+            self.assertTrue(connection.dispatch(listing)["result"]["tools"])
+            ConnectorPolicy(database).set_enabled("missions.list", False)
+            self.assertEqual(connection.dispatch(listing)["result"]["tools"], [])
+            self.assertEqual(connection.dispatch(call)["error"]["code"], -32000)
+            missions.list.assert_not_called()
+            ConnectorPolicy(database).set_enabled("missions.list", True)
+            self.assertIn("result", connection.dispatch(call))
+            locked = Session(missions, disabled={"missions_list"}, policy=policy)
+            locked.state = "ready"
+            self.assertEqual(locked.dispatch(call)["error"]["code"], -32000)
