@@ -94,18 +94,28 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(decision["reply"], "Décision enregistrée.")
                 result = json.loads(request(base, "/api/v1/chat", "/rappel 0 Rappel de recette"))
                 self.assertIn("Rappel planifié.", result["reply"])
-                answer = json.loads(request(base, "/api/v1/chat", "/ia openai bonjour"))
+                mission_id = result["reply"].split()[-1]
+                prefix = "/mission " + mission_id + " "
+                with self.assertRaises(HTTPError) as unknown:
+                    request(base, "/api/v1/chat", "/mission absente /ia openai bonjour")
+                self.assertEqual(unknown.exception.code, 404)
+                self.assertEqual(json.loads(request(base, "/api/v1/budget"))["test_remaining_cents"], 200)
+                answer = json.loads(request(base, "/api/v1/chat", prefix + "/ia openai bonjour"))
                 self.assertEqual((answer["model"], answer["reply"]), ("test-model", "BONJOUR"))
                 self.assertEqual(json.loads(request(base, "/api/v1/budget"))["test_remaining_cents"], 175)
                 comparison = json.loads(request(base, "/api/v1/chat", "/comparer openai anthropic Bonjour"))
                 self.assertEqual(comparison["reply"], "openai : BONJOUR\n\nanthropic : bonjour")
-                revised = json.loads(request(base, "/api/v1/chat", "/collaborer openai anthropic Vérifie ma demande"))
+                revised = json.loads(request(base, "/api/v1/chat", prefix + "/collaborer openai anthropic Vérifie ma demande"))
                 self.assertTrue(revised["reply"].startswith("Réponse relue."))
                 self.assertEqual(revised["model"], "test-claude")
                 ledger = json.loads(request(base, "/api/v1/budget"))
                 self.assertEqual(ledger["provider_limits"][0]["remaining_cents"], 125)
                 self.assertEqual({row["purpose"]: row["charged_cents"] for row in ledger["by_purpose"]},
                                  {"dialogue": 25, "comparison": 45, "collaboration": 45})
+                self.assertEqual(ledger["by_mission"], [
+                    {"mission_id": mission_id, "charged_cents": 70, "pending_cents": 0}
+                ])
+                self.assertFalse(ledger["missions_truncated"])
                 proposed = json.loads(request(base, "/api/v1/chat", "/proposer-rappel 60 Valider"))
                 action_id = proposed["pending_actions"][0]["id"]
                 before = json.loads(request(base, "/api/v1/connectors/missions.list", ""))["items"]

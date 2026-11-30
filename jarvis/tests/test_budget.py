@@ -87,3 +87,14 @@ class BudgetTest(unittest.TestCase):
             {"realm": "personal", "purpose": "collaboration", "charged_cents": 0, "pending_cents": 60},
         ])
         self.assertTrue(configured.reserve("second-provider", 80, provider="gemini", realm="work"))
+
+    def test_mission_totals_survive_reopening_and_exclude_unassigned_costs(self):
+        self.budget.reserve("draft", 30, mission_id="project")
+        self.budget.settle("draft", 20)
+        self.budget.reserve("review", 15, mission_id="project")
+        self.budget.reserve("unassigned", 40)
+        status = Budget(self.path).overview()
+        self.assertEqual(status["monthly_committed_cents"], 75)
+        self.assertEqual(status["by_mission"], [
+            {"mission_id": "project", "charged_cents": 20, "pending_cents": 15},
+        ])

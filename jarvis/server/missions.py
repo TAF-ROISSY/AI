@@ -75,6 +75,10 @@ class Missions:
             """, (key, detail.strip(), now, priority, now))
             return key, result.rowcount == 1
 
+    def exists(self, mission_id):
+        with closing(sqlite3.connect(self.path)) as db:
+            return db.execute("SELECT 1 FROM mission WHERE id = ?", (mission_id,)).fetchone() is not None
+
     def list(self, *, inbox=False):
         with closing(sqlite3.connect(self.path)) as db:
             db.row_factory = sqlite3.Row

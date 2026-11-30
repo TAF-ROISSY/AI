@@ -1274,7 +1274,12 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
     const limits = caps.filter((item) => item && typeof item.provider === "string"
       && safe(item.limit_cents) && safe(item.remaining_cents))
       .map((item) => `Plafond ${item.provider} : ${eur.format(item.remaining_cents / 100)} disponibles sur ${eur.format(item.limit_cents / 100)}`);
-    return [...scoped, ...limits];
+    const missions = Array.isArray(data.by_mission) ? data.by_mission : [];
+    const missionLines = missions.filter((item) => item && typeof item.mission_id === "string"
+      && safe(item.charged_cents) && safe(item.pending_cents))
+      .map((item) => `Mission ${item.mission_id} : ${eur.format(item.charged_cents / 100)} confirmé, ${eur.format(item.pending_cents / 100)} réservé`);
+    if (data.missions_truncated === true) missionLines.push("Les 25 missions aux montants les plus élevés sont affichées.");
+    return [...scoped, ...limits, ...missionLines];
   }
   function deviceLabels(items) {
     if (!Array.isArray(items)) throw new Error("Liste des appareils invalide");

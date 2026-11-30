@@ -295,6 +295,18 @@ class Preview(BaseHTTPRequestHandler):
             return
 
         command, _, argument = message.partition(" ")
+        mission_id = None
+        if command == "/mission":
+            reference, _, operation = argument.strip().partition(" ")
+            command, _, argument = operation.strip().partition(" ")
+            if not 1 <= len(reference) <= 128 or command not in {"/ia", "/comparer", "/collaborer"}:
+                self.send_json(400, {"detail": "Utiliser /mission RÉFÉRENCE /ia, /comparer ou /collaborer"})
+                return
+            if not self.server.missions.exists(reference):
+                self.send_json(404, {"detail": "Mission introuvable"})
+                return
+            mission_id = reference
+
         model, pending = "RECETTE LOCALE", []
         if command == "/proposer-rappel":
             minutes, _, detail = argument.strip().partition(" ")
@@ -318,12 +330,12 @@ class Preview(BaseHTTPRequestHandler):
             try:
                 if command == "/comparer":
                     results = compare(self.server.routes, self.server.budget, uuid4().hex, "personal",
-                                      prompt, [left, right], is_test=True)
+                                      prompt, [left, right], is_test=True, mission_id=mission_id)
                     model = "COMPARAISON IA"
                     reply = "\n\n".join(f"{row['provider']} : {row.get('reply') or row.get('error')}" for row in results)
                 else:
                     result = collaborate(self.server.routes, self.server.budget, uuid4().hex, "personal",
-                                         prompt, [left, right], is_test=True)
+                                         prompt, [left, right], is_test=True, mission_id=mission_id)
                     model = result["model"]
                     review = "Réponse relue" if result["reviewed"] else "Relecture indisponible"
                     reply = f"{review}.\n\n{result['reply']}"
@@ -343,7 +355,7 @@ class Preview(BaseHTTPRequestHandler):
                 return
             try:
                 result = complete(self.server.routes, self.server.budget, uuid4().hex, "personal",
-                                  prompt.strip(), provider=None if provider == "auto" else provider, is_test=True)
+                                  prompt.strip(), provider=None if provider == "auto" else provider, is_test=True, mission_id=mission_id)
             except BudgetExceeded:
                 self.send_json(429, {"detail": "Plafond des tests IA atteint"})
                 return

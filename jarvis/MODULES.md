@@ -137,7 +137,7 @@ Avancement du lot : **40 % (2/5)**. Le contrôle suppose des attributs de sessio
 - Réalisé : réserve atomique, déduplication et plafonds de 20 € par mois et 2 € cumulés pour les essais.
 - Réalisé : suivi des montants réservés et comptabilisés.
 - Réalisé : lecture des plafonds et du solde depuis l'API de recette.
-- Restant : tableau complet, coûts détaillés par modèle, mission et connecteur, alertes budgétaires.
+- Restant : tableau complet, ventilation par connecteur et alertes budgétaires. Le détail par modèle et mission locale est disponible.
 - Restant : couverture de tous les appels réels et supervision de l'hôte.
 
 Avancement du lot : **60 % (3/5)**. Aucun appel payant utilisé pour la recette.
@@ -258,4 +258,4 @@ Grille mise à jour : **44 critères sur 75**, soit **59 %**. [API Ollama](https
 
 ## Plafonds fournisseurs et ventilation des coûts
 
-**JAR-014 · 60 % (3/5).** Les plafonds mensuels facultatifs par fournisseur sont appliqués dans la même transaction que le plafond global et le plafond des essais. Le tableau présente les montants par modèle, espace et type d'usage. La compatibilité avec les anciens registres et la concurrence sont vérifiées. La ventilation par mission métier individuelle et le contrôle de tous les appels réels restent ouverts. La grille globale reste à 44 sur 75.
+**JAR-014 · 60 % (3/5).** Les plafonds mensuels facultatifs par fournisseur sont appliqués dans la même transaction que le plafond global et le plafond des essais. Le tableau présente les montants par modèle, espace et type d'usage. La compatibilité avec les anciens registres et la concurrence sont vérifiées. Le dialogue peut rattacher un appel, une comparaison ou une collaboration à une mission locale. La ventilation par connecteur et le contrôle de tous les appels réels restent ouverts. La grille globale reste à 44 sur 75.
