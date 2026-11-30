@@ -112,3 +112,17 @@ Pour rattacher un appel IA à une mission existante dans le dialogue de recette,
 Le fil privé et la commande `/alertes` vérifient les budgets. Avec Web Push configuré, la vérification s’effectue également avant les envois en arrière-plan. Chaque vérification signale le plus haut seuil observé parmi 50 %, 75 %, 90 % et 100 %, charges et réservations cumulées. Un seuil donné est publié une fois par mois pour le budget global et les plafonds fournisseurs, et une seule fois pour le budget des essais. Le signal Web Push garde son contenu générique.
 
 Le détail par connecteur IA distingue OpenAI Responses, Anthropic Messages et Gemini GenerateContent. Une tentative dont le coût reste incertain est affichée comme réservée sur le connecteur utilisé, même si une autre tentative répond. Les entrées historiques sans identifiant de connecteur restent visibles sous « Connecteur non renseigné ».
+
+### Rapprocher un relevé fournisseur avec le registre IA
+
+Préparer un fichier JSON local à partir des relevés des comptes utilisés par JARVIS uniquement. Normaliser les montants en centimes EUR, sur le même mois de facturation que le registre (Europe/Paris), en utilisant un périmètre comparable et des montants hors taxes. Indiquer explicitement zéro pour un fournisseur dont le relevé couvre le mois sans dépense.
+
+```json
+{"month": "2026-11", "currency": "EUR", "providers": {"openai": 125, "anthropic": 0, "gemini": 32}}
+```
+
+```sh
+python3 -m jarvis.server.reconcile_budget --database /chemin/prive/jarvis.sqlite --statement /chemin/prive/releve.json
+```
+
+La commande lit la base sans la modifier. Le rapport distingue l’écart entre relevé et registre, les réservations non résolues, les montants historiques sans attribution et les fournisseurs sans relevé. Codes de sortie 0 pour un rapprochement sans écart ni réserve, 1 pour un écart ou un relevé incomplet, 2 pour une erreur d’entrée ou de lecture. Les totaux concordants ne prouvent pas la correspondance de chaque appel. Des écarts peuvent subsister, notamment à cause de l’arrondi par appel dans JARVIS.

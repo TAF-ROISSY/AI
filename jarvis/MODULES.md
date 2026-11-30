@@ -261,3 +261,5 @@ Grille mise à jour : **44 critères sur 75**, soit **59 %**. [API Ollama](https
 **JAR-014 · 80 % (4/5).** Le centre de commande présente les charges confirmées et les réservations par modèle, espace, type d’usage, mission locale et connecteur IA. Les tentatives incertaines restent réservées sur le connecteur d’origine lorsque le routeur se replie sur un autre. Le fil privé signale les seuils des budgets mensuel, d’essais et par fournisseur. Le rapprochement avec les relevés des comptes réels et la supervision de l’hôte restent ouverts.
 
 Grille mise à jour : **45 critères sur 75**, soit **60 %**.
+
+**Rapprochement JAR-014.** La commande locale compare un relevé mensuel normalisé au registre SQLite en lecture seule et signale les différences, les réservations en attente et les relevés manquants. Le test utilise un relevé fictif. La supervision de l’hôte et le contrôle sur des relevés réels restent à valider. La grille reste à 45 sur 75.
