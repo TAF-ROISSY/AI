@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Aiguillage · tes discussions IA</title>
+<meta name="description" content="Trier, classer et résumer tes discussions Claude et ChatGPT.">
+<meta name="theme-color" content="#0d0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Aiguillage">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d0f14;--bg2:#141821;--bg3:#1b2030;--ink:#eef1f7;--mut:#9aa3b5;--mut2:#666f82;
+  --line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --claude:#d97757;--gpt:#10a37f;--accent:#7c9cff;--danger:#ff5d6c;--ok:#4ad295;
+  --r:14px;--sans:'Inter',system-ui,-apple-system,Segoe UI,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+input,select,textarea{font:inherit;color:var(--ink)}
+.app{display:grid;grid-template-columns:260px 1fr;height:100vh}
+/* Sidebar */
+aside{background:var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.brand{display:flex;align-items:center;gap:10px;padding:20px 18px 14px}
+.brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--claude),var(--accent) 60%,var(--gpt));display:grid;place-items:center;font-weight:800;font-size:17px}
+.brand h1{font-size:17px;margin:0;font-weight:800;letter-spacing:-.01em}
+.brand small{display:block;color:var(--mut2);font-size:11.5px;font-weight:500}
+.nav{padding:6px 10px;overflow:auto;flex:1}
+.nav h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut2);margin:16px 10px 6px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.nav h3 button{color:var(--mut);font-size:18px;line-height:1;padding:0 4px;border-radius:6px}
+.nav h3 button:hover{color:var(--ink);background:var(--bg3)}
+.ni{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:10px;color:var(--mut);text-align:left;position:relative;border:1px dashed transparent}
+.ni:hover{background:var(--bg3);color:var(--ink)}
+.ni.on{background:var(--bg3);color:var(--ink);font-weight:600}
+.ni.drop{border-color:var(--accent);background:rgba(124,156,255,.12)}
+.ni .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.ni .lbl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ni .cnt{font-size:12px;color:var(--mut2);font-variant-numeric:tabular-nums}
+.ni .ed{opacity:0;color:var(--mut2);font-size:13px;padding:0 2px}
+.ni:hover .ed{opacity:1}
+.ni .ed:hover{color:var(--ink)}
+.side-foot{padding:12px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--mut2);display:flex;flex-direction:column;gap:6px}
+.st{display:flex;align-items:center;gap:8px}
+.st i{width:8px;height:8px;border-radius:50%;background:var(--mut2);flex:none}
+.st.ok i{background:var(--ok)} .st.ko i{background:var(--danger)}
+/* Main */
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.top{display:flex;gap:10px;align-items:center;padding:16px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.search{flex:1;min-width:200px;position:relative}
+.search input{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:10px 12px 10px 36px;outline:none}
+.search input:focus{border-color:var(--accent)}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.5}
+.seg{display:flex;background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:3px}
+.seg button{padding:6px 12px;border-radius:8px;color:var(--mut);font-weight:500;font-size:13px}
+.seg button.on{background:var(--bg3);color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:11px;background:var(--bg3);border:1px solid var(--line2);font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#0b1020}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.dng{background:transparent;border-color:rgba(255,93,108,.5);color:var(--danger)}
+.btn.dng:hover{background:rgba(255,93,108,.12)}
+.btn.dngf{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.ghost{background:transparent}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.btn .spin{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.icon{width:38px;height:38px;justify-content:center;padding:0}
+.head{padding:18px 22px 6px;display:flex;align-items:baseline;gap:12px}
+.head h2{margin:0;font-size:22px;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+.head h2 .dot{width:14px;height:14px;border-radius:50%}
+.head span{color:var(--mut2)}
+.list{flex:1;overflow:auto;padding:10px 22px 40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.card{background:var(--bg2);border:1px solid var(--line);border-left:4px solid var(--c,var(--mut2));border-radius:var(--r);padding:13px 14px 12px;cursor:pointer;display:flex;flex-direction:column;gap:7px;transition:transform .12s,border-color .12s,box-shadow .12s;user-select:none}
+.card:hover{transform:translateY(-1px);border-color:var(--line2);border-left-color:var(--c,var(--mut2));box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.card.dragging{opacity:.4}
+.card .row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut2)}
+.src{display:inline-flex;align-items:center;gap:5px;font-weight:600;font-size:11.5px;padding:2px 8px;border-radius:20px}
+.src.claude{background:rgba(217,119,87,.15);color:var(--claude)}
+.src.chatgpt{background:rgba(16,163,127,.15);color:var(--gpt)}
+.card h4{margin:0;font-size:14.5px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card p{margin:0;color:var(--mut);font-size:13px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card p.none{font-style:italic;color:var(--mut2)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:20px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.pill.none{--c:var(--mut2)}
+.warn{color:#ffc35c;font-size:11px;font-weight:600}
+.empty{text-align:center;color:var(--mut2);padding:70px 20px}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
+/* Modal */
+.ov{position:fixed;inset:0;background:rgba(5,7,12,.66);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.ov.on{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--line2);border-radius:18px;width:min(680px,100%);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.mh{padding:20px 22px 14px;border-bottom:1px solid var(--line);border-top:5px solid var(--c,var(--mut2))}
+.mh h3{margin:6px 0 4px;font-size:19px;letter-spacing:-.01em;line-height:1.3}
+.mh .meta{color:var(--mut2);font-size:12.5px;display:flex;gap:12px;flex-wrap:wrap}
+.mb{padding:16px 22px;overflow:auto;flex:1}
+.mb label.t{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut2);font-weight:700;margin:4px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+.chip{padding:5px 11px;border-radius:20px;border:1px solid var(--line2);font-size:12.5px;font-weight:500;display:inline-flex;align-items:center;gap:6px;color:var(--mut)}
+.chip:hover{color:var(--ink)}
+.chip.on{background:color-mix(in srgb,var(--c) 22%,transparent);border-color:var(--c);color:var(--ink)}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.sum{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px;white-space:pre-wrap;color:#d7dce7;font-size:13.5px;line-height:1.6}
+.sum.none{color:var(--mut2);font-style:italic}
+.sum .court{display:block;font-weight:600;color:var(--ink);margin-bottom:8px;white-space:normal}
+.mf{padding:14px 22px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mf .sp{flex:1}
+.confirm{background:rgba(255,93,108,.08);border:1px solid rgba(255,93,108,.35);border-radius:12px;padding:12px 14px;margin-top:14px;display:none}
+.confirm.on{display:block}
+.confirm p{margin:0 0 10px;font-size:13px}
+.confirm div{display:flex;gap:8px}
+.field{margin-bottom:16px}
+.field input[type=text],.field input[type=password],.field select{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;outline:none}
+.field input:focus{border-color:var(--accent)}
+.field .hint{font-size:12px;color:var(--mut2);margin-top:6px}
+.check{display:flex;align-items:center;gap:8px;margin:6px 0;color:var(--mut)}
+.palette{display:flex;gap:8px;flex-wrap:wrap}
+.palette button{width:30px;height:30px;border-radius:50%;background:var(--c);border:3px solid transparent}
+.palette button.on{border-color:var(--ink)}
+ol.steps{margin:0;padding-left:20px;color:var(--mut)}
+ol.steps li{margin:5px 0}
+code{background:var(--bg);padding:1px 6px;border-radius:5px;font-size:12.5px;color:var(--ink)}
+.banner{margin:12px 22px 0;padding:11px 14px;border-radius:12px;background:rgba(124,156,255,.1);border:1px solid rgba(124,156,255,.35);display:flex;gap:12px;align-items:center;font-size:13px}
+.banner .sp{flex:1}
+/* Toast */
+.toasts{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:80;align-items:center}
+.toast{background:var(--bg3);border:1px solid var(--line2);padding:10px 16px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:13px;animation:tin .2s}
+.toast.err{border-color:rgba(255,93,108,.6)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+.ver{position:fixed;right:10px;bottom:8px;font-size:10.5px;color:var(--mut2);opacity:.7;z-index:5}
+.burger{display:none}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr}
+  aside{position:fixed;inset:0 auto 0 0;width:270px;z-index:40;transform:translateX(-100%);transition:transform .2s}
+  aside.open{transform:none;box-shadow:20px 0 60px rgba(0,0,0,.5)}
+  .burger{display:inline-flex}
+  .top{padding:12px 14px}.head,.list{padding-left:14px;padding-right:14px}
+  .grid{grid-template-columns:1fr}
+  .btn .tx{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside id="side">
+    <div class="brand"><div class="logo">⇄</div><div><h1>Aiguillage</h1><small>Claude · ChatGPT</small></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">
+      <div class="st" id="stExt"><i></i><span>Extension…</span></div>
+      <div class="st" id="stKey"><i></i><span>Clé API…</span></div>
+      <div id="stSync"></div>
+    </div>
+  </aside>
+  <main>
+    <div class="top">
+      <button class="btn icon burger" id="burger" title="Thèmes">☰</button>
+      <div class="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="text" placeholder="Rechercher un titre, un résumé…" autocomplete="off">
+      </div>
+      <div class="seg" id="srcSeg">
+        <button data-s="all" class="on">Tous</button>
+        <button data-s="claude">Claude</button>
+        <button data-s="chatgpt">ChatGPT</button>
+      </div>
+      <button class="btn" id="bSync" title="Récupérer la liste des discussions"><span>⟳</span><span class="tx">Synchroniser</span></button>
+      <button class="btn pri" id="bSum" title="Résumer et classer les discussions qui n'ont pas de résumé"><span>✦</span><span class="tx" id="bSumTx">Résumer</span></button>
+      <button class="btn icon" id="bSet" title="Réglages">⚙</button>
+    </div>
+    <div id="banner"></div>
+    <div class="head"><h2 id="hTitle">Toutes</h2><span id="hCount"></span></div>
+    <div class="list"><div class="grid" id="grid"></div><div id="empty"></div></div>
+  </main>
+</div>
+
+<!-- Fenêtre discussion -->
+<div class="ov" id="ovConv"><div class="modal" id="mConv"></div></div>
+<!-- Fenêtre thème -->
+<div class="ov" id="ovTheme"><div class="modal" id="mTheme" style="width:min(440px,100%)"></div></div>
+<!-- Fenêtre réglages -->
+<div class="ov" id="ovSet"><div class="modal" id="mSet"></div></div>
+
+<div class="toasts" id="toasts"></div>
+<div class="ver">Aiguillage v1.0.0</div>
+
+<script>
+'use strict';
+const VERSION = '1.0.0';
+const PALETTE = ['#4f8cff','#ff9f43','#a66bff','#2ec4b6','#ff5d8f','#ffd23f','#4ad295','#ff6b4a','#5ec8ff','#c3a6ff','#b5e655','#9aa3b5'];
+const DEFAULT_THEMES = [
+  { id: 't_courrier', name: 'Courrier', color: '#4f8cff' },
+  { id: 't_relance',  name: 'Relance',  color: '#ff9f43' },
+  { id: 't_code',     name: 'Code',     color: '#a66bff' },
+  { id: 't_tafops',   name: 'TAF OPS',  color: '#2ec4b6' }
+];
+const PNAME = { claude: 'Claude', chatgpt: 'ChatGPT' };
+
+// ---------------- Stockage ----------------
+const LS_DB = 'aiguillage_db_v1', LS_SET = 'aiguillage_settings_v1';
+function load(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } }
+function save() {
+  try { localStorage.setItem(LS_DB, JSON.stringify(db)); }
+  catch (e) { toast('Stockage local plein : exporte une sauvegarde puis nettoie', true); }
+}
+function saveSet() { try { localStorage.setItem(LS_SET, JSON.stringify(settings)); } catch {} }
+
+let db = load(LS_DB, null) || { v: 1, themes: DEFAULT_THEMES.slice(), convs: {}, lastSync: {} };
+let settings = Object.assign({ apiKey: '', model: 'claude-haiku-5-5', autoTheme: true, providers: { claude: true, chatgpt: true } }, load(LS_SET, {}));
+
+const view = { filter: 'all', src: 'all', q: '' }; // filter: all | none | themeId
+const key = c => c.provider + ':' + c.id;
+const themeOf = id => db.themes.find(t => t.id === id);
+
+// ---------------- Utilitaires ----------------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function toast(msg, err) {
+  const d = document.createElement('div'); d.className = 'toast' + (err ? ' err' : ''); d.textContent = msg;
+  $('#toasts').appendChild(d); setTimeout(() => d.remove(), err ? 6000 : 3200);
+}
+function rel(iso) {
+  if (!iso) return '';
+  const d = new Date(iso), now = new Date(), s = (now - d) / 1000;
+  if (s < 60) return "à l'instant";
+  if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
+  if (s < 86400 && d.getDate() === now.getDate()) return `il y a ${Math.floor(s / 3600)} h`;
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'hier';
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+}
+const full = iso => iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+const uid = () => 't_' + Math.random().toString(36).slice(2, 9);
+const stale = c => c.summary && c.updated && c.summary.forUpdated && c.summary.forUpdated !== c.updated;
+
+// ---------------- Pont extension ----------------
+let ext = { ready: false, version: null };
+const pending = new Map();
+window.addEventListener('message', ev => {
+  if (ev.source !== window) return;
+  const m = ev.data;
+  if (!m || m.source !== 'aiguillage-ext') return;
+  if (m.type === 'ready') { if (!ext.ready) { ext = { ready: true, version: m.version }; renderStatus(); renderBanner(); } return; }
+  if (m.type === 'response' && pending.has(m.id)) {
+    const p = pending.get(m.id); pending.delete(m.id); clearTimeout(p.to);
+    m.ok ? p.res(m.data) : p.rej(new Error(m.error || 'Erreur extension'));
+  }
+});
+function callExt(action, payload, timeout = 120000) {
+  if (!ext.ready) return Promise.reject(new Error("Extension Aiguillage non détectée (voir Réglages)"));
+  return new Promise((res, rej) => {
+    const id = Math.random().toString(36).slice(2);
+    const to = setTimeout(() => { pending.delete(id); rej(new Error('Délai dépassé')); }, timeout);
+    pending.set(id, { res, rej, to });
+    window.postMessage({ source: 'aiguillage-page', id, action, payload }, location.origin);
+  });
+}
+window.postMessage({ source: 'aiguillage-page', type: 'hello' }, location.origin);
+setTimeout(() => { renderStatus(); renderBanner(); }, 900);
+
+// ---------------- Synchronisation ----------------
+let syncing = false;
+async function sync() {
+  if (syncing) return;
+  if (!ext.ready) { openSettings(); return toast("Installe d'abord l'extension Chrome", true); }
+  syncing = true; setBtn('#bSync', true, 'Synchro…');
+  let added = 0, removed = 0, changed = 0;
+  for (const p of ['claude', 'chatgpt']) {
+    if (!settings.providers[p]) continue;
+    try {
+      const list = await callExt('list', { provider: p }, 300000);
+      const seen = new Set();
+      for (const r of list) {
+        const k = p + ':' + r.id; seen.add(k);
+        const cur = db.convs[k];
+        if (!cur) { db.convs[k] = Object.assign({ theme: null, summary: null }, r); added++; }
+        else {
+          if (cur.updated !== r.updated || cur.title !== r.title) changed++;
+          Object.assign(cur, { title: r.title, updated: r.updated, created: r.created, project: r.project, url: r.url });
+        }
+      }
+      for (const k of Object.keys(db.convs)) {
+        if (k.startsWith(p + ':') && !seen.has(k)) { delete db.convs[k]; removed++; }
+      }
+      db.lastSync[p] = new Date().toISOString();
+    } catch (e) { toast(`${PNAME[p]} : ${e.message}`, true); }
+  }
+  save(); syncing = false; setBtn('#bSync', false);
+  render();
+  toast(`Synchro terminée · ${added} nouvelle(s), ${changed} modifiée(s), ${removed} disparue(s)`);
+}
+
+function setBtn(sel, busy, label) {
+  const b = $(sel);
+  if (busy) { b.dataset.html = b.dataset.html || b.innerHTML; b.innerHTML = `<span class="spin"></span><span class="tx">${esc(label)}</span>`; b.disabled = true; }
+  else if (b.dataset.html) { b.innerHTML = b.dataset.html; b.disabled = false; }
+}
+
+// ---------------- Résumés (API Claude) ----------------
+function compact(messages) {
+  let t = messages.map(m => (m.role === 'user' ? 'MOI' : 'IA') + ' : ' + m.text).join('\n\n');
+  if (t.length > 26000) t = t.slice(0, 10000) + '\n\n[… milieu de la discussion coupé …]\n\n' + t.slice(-15000);
+  return t;
+}
+
+async function summarize(c) {
+  if (!settings.apiKey) throw new Error('Ajoute ta clé API Claude dans les réglages');
+  const data = await callExt('get', { provider: c.provider, id: c.id });
+  if (!data.messages || !data.messages.length) throw new Error('Discussion vide');
+  const themes = db.themes.map(t => t.name);
+  const sys = `Tu aides Christophe à trier ses discussions avec des assistants IA (Claude, ChatGPT).
+Tu lis une discussion et tu réponds UNIQUEMENT avec un objet JSON valide, sans texte autour :
+{"court":"une phrase de 25 mots maximum qui dit de quoi parle la discussion",
+ "resume":"4 à 7 puces, chacune sur sa ligne et commençant par '• ' : l'objectif, ce qui a été fait ou décidé, les éléments clés (noms, fichiers, chiffres), où ça en est, la prochaine étape s'il y en a une",
+ "theme":"le nom EXACT d'un thème de la liste qui correspond le mieux, ou \\"\\" si aucun ne correspond vraiment"}
+Écris en français, de façon concrète et factuelle. « MOI » désigne Christophe.`;
+  const user = `Thèmes disponibles : ${themes.join(' | ')}\nTitre : ${c.title}\nOutil : ${PNAME[c.provider]}\n\nDiscussion :\n${compact(data.messages)}`;
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': settings.apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({ model: settings.model, max_tokens: 900, system: sys, messages: [{ role: 'user', content: user }] })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j.error && j.error.message) || ('API ' + r.status));
+  const txt = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  const m = txt.match(/\{[\s\S]*\}/);
+  let out;
+  try { out = JSON.parse(m ? m[0] : txt); } catch { out = { court: '', resume: txt.trim(), theme: '' }; }
+  c.summary = { short: out.court || '', long: out.resume || '', at: new Date().toISOString(), forUpdated: c.updated };
+  if (settings.autoTheme && !c.theme && out.theme) {
+    const t = db.themes.find(x => x.name.toLowerCase() === String(out.theme).toLowerCase());
+    if (t) { c.theme = t.id; c.autoTheme = true; }
+  }
+  save();
+  return c;
+}
+
+let batch = null;
+async function summarizeAll() {
+  if (batch) { batch.stop = true; return; }
+  if (!settings.apiKey) { openSettings(); return toast('Ajoute ta clé API Claude', true); }
+  if (!ext.ready) { openSettings(); return toast("Installe d'abord l'extension Chrome", true); }
+  const todo = Object.values(db.convs).filter(c => !c.summary || stale(c))
+    .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+  if (!todo.length) return toast('Tout est déjà résumé ✓');
+  batch = { stop: false, done: 0, err: 0, total: todo.length };
+  const tick = () => { $('#bSumTx').textContent = `${batch.done}/${batch.total} · Stop`; };
+  tick();
+  let i = 0;
+  const worker = async () => {
+    while (!batch.stop && i < todo.length) {
+      const c = todo[i++];
+      try { await summarize(c); } catch (e) { batch.err++; if (batch.err <= 3) toast(`« ${c.title.slice(0, 40)} » : ${e.message}`, true); if (/clé|key|auth|401/i.test(e.message)) batch.stop = true; }
+      batch.done++; tick(); render();
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  const b = batch; batch = null;
+  $('#bSumTx').textContent = 'Résumer';
+  render();
+  toast(`${b.done - b.err} résumé(s) fait(s)${b.err ? ` · ${b.err} erreur(s)` : ''}${b.stop ? ' · interrompu' : ''}`);
+}
+
+// ---------------- Rendu ----------------
+function filtered() {
+  const q = view.q.trim().toLowerCase();
+  return Object.values(db.convs).filter(c => {
+    if (view.src !== 'all' && c.provider !== view.src) return false;
+    if (view.filter === 'none' && c.theme) return false;
+    if (view.filter !== 'all' && view.filter !== 'none' && c.theme !== view.filter) return false;
+    if (q) {
+      const hay = (c.title + ' ' + (c.summary ? c.summary.short + ' ' + c.summary.long : '') + ' ' + (c.project || '')).toLowerCase();
+      if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
+    }
+    return true;
+  }).sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+}
+
+function counts() {
+  const all = Object.values(db.convs).filter(c => view.src === 'all' || c.provider === view.src);
+  const r = { all: all.length, none: 0 };
+  for (const c of all) { if (!c.theme || !themeOf(c.theme)) r.none++; else r[c.theme] = (r[c.theme] || 0) + 1; }
+  return r;
+}
+
+function renderNav() {
+  const n = counts();
+  const item = (id, label, color, cnt, editable) => `
+    <button class="ni ${view.filter === id ? 'on' : ''}" data-f="${id}" data-drop="${id}">
+      ${color ? `<span class="dot" style="background:${color}"></span>` : `<span class="dot" style="background:transparent;border:2px solid var(--mut2)"></span>`}
+      <span class="lbl">${esc(label)}</span>
+      ${editable ? `<span class="ed" data-edit="${id}" title="Modifier">✎</span>` : ''}
+      <span class="cnt">${cnt || 0}</span>
+    </button>`;
+  $('#nav').innerHTML =
+    item('all', 'Toutes', 'linear-gradient(135deg,var(--claude),var(--gpt))', n.all) +
+    item('none', 'Non classées', null, n.none) +
+    `<h3>Thèmes <button id="addTheme" title="Nouveau thème">+</button></h3>` +
+    db.themes.map(t => item(t.id, t.name, t.color, n[t.id], true)).join('') +
+    `<div style="font-size:11.5px;color:var(--mut2);padding:10px 10px 0">Glisse une carte sur un thème pour la classer.</div>`;
+}
+
+function card(c) {
+  const t = themeOf(c.theme);
+  return `<div class="card" draggable="true" data-k="${esc(key(c))}" style="--c:${t ? t.color : 'var(--mut2)'}">
+    <div class="row"><span class="src ${c.provider}">${c.provider === 'claude' ? '✳' : '◎'} ${PNAME[c.provider]}</span>
+      <span>${esc(rel(c.updated))}</span>${stale(c) ? '<span class="warn">· résumé à mettre à jour</span>' : ''}</div>
+    <h4>${esc(c.title)}</h4>
+    ${c.summary && c.summary.short ? `<p>${esc(c.summary.short)}</p>` : `<p class="none">Pas encore de résumé</p>`}
+    <div>${t ? `<span class="pill" style="--c:${t.color}">${esc(t.name)}</span>` : `<span class="pill none">Non classée</span>`}
+      ${c.project ? `<span class="pill none" style="margin-left:4px">📁 ${esc(c.project)}</span>` : ''}</div>
+  </div>`;
+}
+
+function render() {
+  renderNav();
+  const list = filtered();
+  const t = themeOf(view.filter);
+  $('#hTitle').innerHTML = view.filter === 'all' ? 'Toutes les discussions' : view.filter === 'none' ? 'Non classées'
+    : `<span class="dot" style="background:${t ? t.color : ''}"></span>${esc(t ? t.name : '')}`;
+  $('#hCount').textContent = `${list.length} discussion${list.length > 1 ? 's' : ''}`;
+  $('#grid').innerHTML = list.map(card).join('');
+  const total = Object.keys(db.convs).length;
+  $('#empty').innerHTML = list.length ? '' : total
+    ? `<div class="empty"><b>Rien ici</b>Aucune discussion ne correspond à ce filtre.</div>`
+    : `<div class="empty"><b>Aucune discussion pour l'instant</b>Installe l'extension puis clique sur <b style="display:inline">Synchroniser</b>.</div>`;
+  renderStatus();
+}
+
+function renderStatus() {
+  const e = $('#stExt'); e.className = 'st ' + (ext.ready ? 'ok' : 'ko');
+  e.querySelector('span').textContent = ext.ready ? `Extension connectée (v${ext.version})` : 'Extension non détectée';
+  const k = $('#stKey'); k.className = 'st ' + (settings.apiKey ? 'ok' : 'ko');
+  k.querySelector('span').textContent = settings.apiKey ? 'Clé API Claude enregistrée' : 'Pas de clé API (résumés)';
+  const ls = ['claude', 'chatgpt'].filter(p => db.lastSync[p]).map(p => `${PNAME[p]} : ${rel(db.lastSync[p])}`);
+  $('#stSync').textContent = ls.length ? 'Synchro · ' + ls.join(' · ') : '';
+}
+
+function renderBanner() {
+  $('#banner').innerHTML = ext.ready ? '' : `<div class="banner">🔌 <span class="sp">L'extension Chrome n'est pas détectée : elle est nécessaire pour lire et supprimer tes discussions.</span><button class="btn" id="bInstall">Installer</button></div>`;
+}
+
+// ---------------- Fenêtre discussion ----------------
+let openKey = null;
+function openConv(k) {
+  openKey = k; const c = db.convs[k]; if (!c) return;
+  const t = themeOf(c.theme);
+  const s = c.summary;
+  $('#mConv').innerHTML = `
+    <div class="mh" style="--c:${t ? t.color : 'var(--mut2)'}">
+      <span class="src ${c.provider}">${c.provider === 'claude' ? '✳' : '◎'} ${PNAME[c.provider]}</span>
+      <h3>${esc(c.title)}</h3>
+      <div class="meta"><span>Créée ${esc(full(c.created))}</span><span>Modifiée ${esc(full(c.updated))}</span>${c.project ? `<span>📁 ${esc(c.project)}</span>` : ''}</div>
+    </div>
+    <div class="mb">
+      <label class="t">Thème</label>
+      <div class="chips">
+        <button class="chip ${!t ? 'on' : ''}" data-mv="" style="--c:var(--mut2)"><i></i>Non classée</button>
+        ${db.themes.map(x => `<button class="chip ${c.theme === x.id ? 'on' : ''}" data-mv="${x.id}" style="--c:${x.color}"><i></i>${esc(x.name)}</button>`).join('')}
+      </div>
+      <label class="t">Résumé ${s ? `<span style="text-transform:none;letter-spacing:0;font-weight:500">· fait ${esc(rel(s.at))}${stale(c) ? ' · <span class="warn">la discussion a changé depuis</span>' : ''}</span>` : ''}</label>
+      ${s ? `<div class="sum">${s.short ? `<span class="court">${esc(s.short)}</span>` : ''}${esc(s.long)}</div>`
+          : `<div class="sum none">Pas encore de résumé. Clique sur « Résumer » pour le générer.</div>`}
+      <div class="confirm" id="cfDel">
+        <p>Supprimer définitivement cette discussion de <b>${PNAME[c.provider]}</b> ? Elle disparaîtra aussi de ton historique ${PNAME[c.provider]}.</p>
+        <div><button class="btn dngf" id="cfYes">Oui, supprimer</button><button class="btn ghost" id="cfNo">Annuler</button></div>
+      </div>
+    </div>
+    <div class="mf">
+      <button class="btn pri" id="mOpen">↗ Ouvrir dans ${PNAME[c.provider]}</button>
+      <button class="btn" id="mSum">✦ ${s ? 'Mettre à jour le résumé' : 'Résumer'}</button>
+      <span class="sp"></span>
+      <button class="btn dng" id="mDel">Supprimer</button>
+      <button class="btn ghost" id="mClose">Fermer</button>
+    </div>`;
+  $('#ovConv').classList.add('on');
+}
+function closeConv() { $('#ovConv').classList.remove('on'); openKey = null; }
+
+$('#mConv').addEventListener('click', async e => {
+  const c = db.convs[openKey]; if (!c) return;
+  const mv = e.target.closest('[data-mv]');
+  if (mv) { c.theme = mv.dataset.mv || null; c.autoTheme = false; save(); render(); openConv(openKey); return; }
+  const id = e.target.closest('button') && e.target.closest('button').id;
+  if (id === 'mOpen') window.open(c.url, '_blank', 'noopener');
+  if (id === 'mClose') closeConv();
+  if (id === 'mDel') $('#cfDel').classList.add('on');
+  if (id === 'cfNo') $('#cfDel').classList.remove('on');
+  if (id === 'mSum') {
+    setBtn('#mSum', true, 'Résumé en cours…');
+    try { await summarize(c); render(); if (openKey === key(c)) openConv(key(c)); toast('Résumé prêt'); }
+    catch (err) { toast(err.message, true); if ($('#mSum')) setBtn('#mSum', false); }
+  }
+  if (id === 'cfYes') {
+    setBtn('#cfYes', true, 'Suppression…');
+    try {
+      await callExt('delete', { provider: c.provider, id: c.id });
+      delete db.convs[key(c)]; save(); closeConv(); render();
+      toast(`Discussion supprimée de ${PNAME[c.provider]}`);
+    } catch (err) { toast(err.message, true); setBtn('#cfYes', false); }
+  }
+});
+
+// ---------------- Thèmes ----------------
+let editTheme = null;
+function openTheme(id) {
+  const t = id ? themeOf(id) : { id: null, name: '', color: PALETTE[db.themes.length % PALETTE.length] };
+  editTheme = { ...t };
+  const n = Object.values(db.convs).filter(c => c.theme === id).length;
+  $('#mTheme').innerHTML = `
+    <div class="mh" style="--c:${editTheme.color}"><h3>${id ? 'Modifier le thème' : 'Nouveau thème'}</h3></div>
+    <div class="mb">
+      <div class="field"><label class="t">Nom</label><input type="text" id="tName" value="${esc(editTheme.name)}" placeholder="ex. Airbnb, Perso, Jarvis…" maxlength="40"></div>
+      <label class="t">Couleur</label>
+      <div class="palette">${PALETTE.map(c => `<button data-col="${c}" class="${c === editTheme.color ? 'on' : ''}" style="--c:${c}"></button>`).join('')}</div>
+      ${id ? `<div class="confirm" id="cfTh"><p>Supprimer le thème « ${esc(t.name)} » ? Ses ${n} discussion(s) repasseront en « Non classées » (elles ne sont pas supprimées).</p><div><button class="btn dngf" id="thYes">Supprimer le thème</button><button class="btn ghost" id="thNo">Annuler</button></div></div>` : ''}
+    </div>
+    <div class="mf">
+      <button class="btn pri" id="thSave">Enregistrer</button>
+      ${id ? `<button class="btn ghost" id="thUp" title="Monter">↑</button><button class="btn ghost" id="thDown" title="Descendre">↓</button>` : ''}
+      <span class="sp"></span>
+      ${id ? `<button class="btn dng" id="thDel">Supprimer</button>` : ''}
+      <button class="btn ghost" id="thClose">Annuler</button>
+    </div>`;
+  $('#ovTheme').classList.add('on');
+  setTimeout(() => $('#tName').focus(), 50);
+}
+$('#mTheme').addEventListener('click', e => {
+  const col = e.target.closest('[data-col]');
+  if (col) { editTheme.color = col.dataset.col; document.querySelectorAll('#mTheme [data-col]').forEach(b => b.classList.toggle('on', b === col)); $('#mTheme .mh').style.setProperty('--c', editTheme.color); return; }
+  const id = e.target.closest('button') && e.target.closest('button').id;
+  const close = () => $('#ovTheme').classList.remove('on');
+  if (id === 'thClose') close();
+  if (id === 'thSave') {
+    const name = $('#tName').value.trim();
+    if (!name) return toast('Donne un nom au thème', true);
+    if (db.themes.some(t => t.name.toLowerCase() === name.toLowerCase() && t.id !== editTheme.id)) return toast('Ce thème existe déjà', true);
+    if (editTheme.id) Object.assign(themeOf(editTheme.id), { name, color: editTheme.color });
+    else db.themes.push({ id: uid(), name, color: editTheme.color });
+    save(); close(); render();
+  }
+  if (id === 'thUp' || id === 'thDown') {
+    const i = db.themes.findIndex(t => t.id === editTheme.id), j = i + (id === 'thUp' ? -1 : 1);
+    if (j < 0 || j >= db.themes.length) return;
+    [db.themes[i], db.themes[j]] = [db.themes[j], db.themes[i]]; save(); render();
+  }
+  if (id === 'thDel') $('#cfTh').classList.add('on');
+  if (id === 'thNo') $('#cfTh').classList.remove('on');
+  if (id === 'thYes') {
+    db.themes = db.themes.filter(t => t.id !== editTheme.id);
+    for (const c of Object.values(db.convs)) if (c.theme === editTheme.id) c.theme = null;
+    if (view.filter === editTheme.id) view.filter = 'all';
+    save(); close(); render();
+  }
+});
+$('#mTheme').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'tName') $('#thSave').click(); });
+
+// ---------------- Réglages ----------------
+function openSettings() {
+  $('#mSet').innerHTML = `
+    <div class="mh" style="--c:var(--accent)"><h3>Réglages</h3><div class="meta"><span>Tout reste dans ce navigateur : rien n'est envoyé ailleurs qu'à Claude / ChatGPT et à l'API Claude pour les résumés.</span></div></div>
+    <div class="mb">
+      <label class="t">1 · Extension Chrome ${ext.ready ? `<span style="color:var(--ok);text-transform:none;letter-spacing:0">· connectée ✓</span>` : `<span style="color:var(--danger);text-transform:none;letter-spacing:0">· non détectée</span>`}</label>
+      <ol class="steps" style="margin-bottom:18px">
+        <li>Télécharge <a href="aiguillage-extension.zip" style="color:var(--accent)">aiguillage-extension.zip</a> et décompresse-le.</li>
+        <li>Dans Chrome, ouvre <code>chrome://extensions</code> et active le <b>Mode développeur</b> (en haut à droite).</li>
+        <li>Clique sur <b>Charger l'extension non empaquetée</b> et choisis le dossier décompressé.</li>
+        <li>Vérifie que tu es connecté à <code>claude.ai</code> et <code>chatgpt.com</code> dans Chrome, puis recharge cette page.</li>
+      </ol>
+      <label class="t">Comptes à synchroniser</label>
+      <label class="check"><input type="checkbox" id="sCl" ${settings.providers.claude ? 'checked' : ''}> Claude</label>
+      <label class="check" style="margin-bottom:18px"><input type="checkbox" id="sGp" ${settings.providers.chatgpt ? 'checked' : ''}> ChatGPT</label>
+      <label class="t">2 · Résumés automatiques (API Claude)</label>
+      <div class="field"><input type="password" id="sKey" value="${esc(settings.apiKey)}" placeholder="sk-ant-…" autocomplete="off">
+        <div class="hint">Clé créée sur console.anthropic.com. Elle est gardée uniquement dans ce navigateur, jamais dans GitHub.</div></div>
+      <div class="field"><select id="sModel">
+        ${[['claude-haiku-5-5', 'Claude Haiku 5.5 · rapide, le moins cher (conseillé)'], ['claude-sonnet-5-5', 'Claude Sonnet 5.5 · plus fin']].map(([v, l]) => `<option value="${v}" ${settings.model === v ? 'selected' : ''}>${l}</option>`).join('')}
+      </select></div>
+      <label class="check" style="margin-bottom:18px"><input type="checkbox" id="sAuto" ${settings.autoTheme ? 'checked' : ''}> Classer automatiquement les discussions non classées dans le thème proposé par le résumé</label>
+      <label class="t">Sauvegarde (thèmes, classement, résumés)</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="sExp">⬇ Exporter</button>
+        <label class="btn" style="cursor:pointer">⬆ Importer<input type="file" id="sImp" accept="application/json" hidden></label>
+        <button class="btn dng" id="sReset">Vider les données locales</button>
+      </div>
+    </div>
+    <div class="mf"><span class="sp"></span><button class="btn ghost" id="sCancel">Annuler</button><button class="btn pri" id="sSave">Enregistrer</button></div>`;
+  $('#ovSet').classList.add('on');
+}
+$('#mSet').addEventListener('click', e => {
+  const id = e.target.closest('button') && e.target.closest('button').id;
+  const close = () => $('#ovSet').classList.remove('on');
+  if (id === 'sCancel') close();
+  if (id === 'sSave') {
+    settings.apiKey = $('#sKey').value.trim();
+    settings.model = $('#sModel').value;
+    settings.autoTheme = $('#sAuto').checked;
+    settings.providers = { claude: $('#sCl').checked, chatgpt: $('#sGp').checked };
+    saveSet(); close(); render(); toast('Réglages enregistrés');
+  }
+  if (id === 'sExp') {
+    const blob = new Blob([JSON.stringify(db, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `aiguillage-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  if (id === 'sReset') {
+    if (e.target.dataset.armed) { db = { v: 1, themes: DEFAULT_THEMES.slice(), convs: {}, lastSync: {} }; save(); close(); view.filter = 'all'; render(); toast('Données locales vidées'); }
+    else { e.target.dataset.armed = '1'; e.target.textContent = 'Confirmer : tout vider ?'; }
+  }
+});
+$('#mSet').addEventListener('change', async e => {
+  if (e.target.id !== 'sImp' || !e.target.files[0]) return;
+  try {
+    const d = JSON.parse(await e.target.files[0].text());
+    if (!d || !Array.isArray(d.themes) || typeof d.convs !== 'object') throw new Error();
+    db = Object.assign({ lastSync: {} }, d); save(); render(); toast('Sauvegarde importée');
+  } catch { toast('Fichier de sauvegarde invalide', true); }
+});
+
+// ---------------- Événements ----------------
+$('#nav').addEventListener('click', e => {
+  if (e.target.closest('#addTheme')) return openTheme(null);
+  const ed = e.target.closest('[data-edit]');
+  if (ed) { e.stopPropagation(); return openTheme(ed.dataset.edit); }
+  const ni = e.target.closest('[data-f]');
+  if (ni) { view.filter = ni.dataset.f; $('#side').classList.remove('open'); render(); }
+});
+$('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openConv(c.dataset.k); });
+$('#q').addEventListener('input', e => { view.q = e.target.value; render(); });
+$('#srcSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  view.src = b.dataset.s; document.querySelectorAll('#srcSeg button').forEach(x => x.classList.toggle('on', x === b)); render();
+});
+$('#bSync').addEventListener('click', sync);
+$('#bSum').addEventListener('click', summarizeAll);
+$('#bSet').addEventListener('click', openSettings);
+$('#burger').addEventListener('click', () => $('#side').classList.toggle('open'));
+$('#banner').addEventListener('click', e => { if (e.target.id === 'bInstall') openSettings(); });
+document.querySelectorAll('.ov').forEach(o => o.addEventListener('mousedown', e => { if (e.target === o) { o.classList.remove('on'); if (o.id === 'ovConv') openKey = null; } }));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { document.querySelectorAll('.ov.on').forEach(o => o.classList.remove('on')); openKey = null; }
+  if (e.key === '/' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); $('#q').focus(); }
+});
+
+// Glisser-déposer vers un thème
+let dragKey = null;
+$('#grid').addEventListener('dragstart', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  dragKey = c.dataset.k; c.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragKey);
+});
+$('#grid').addEventListener('dragend', e => { const c = e.target.closest('.card'); if (c) c.classList.remove('dragging'); dragKey = null; document.querySelectorAll('.ni.drop').forEach(x => x.classList.remove('drop')); });
+$('#nav').addEventListener('dragover', e => {
+  const t = e.target.closest('[data-drop]'); if (!t || !dragKey || t.dataset.drop === 'all') return;
+  e.preventDefault(); document.querySelectorAll('.ni.drop').forEach(x => x !== t && x.classList.remove('drop')); t.classList.add('drop');
+});
+$('#nav').addEventListener('dragleave', e => { const t = e.target.closest('[data-drop]'); if (t && !t.contains(e.relatedTarget)) t.classList.remove('drop'); });
+$('#nav').addEventListener('drop', e => {
+  const t = e.target.closest('[data-drop]'); if (!t || !dragKey) return;
+  e.preventDefault();
+  const c = db.convs[dragKey]; if (!c) return;
+  c.theme = t.dataset.drop === 'none' ? null : t.dataset.drop; c.autoTheme = false;
+  save(); render();
+  const th = themeOf(c.theme); toast(`Classée dans « ${th ? th.name : 'Non classées'} »`);
+});
+
+render();
+</script>
+</body>
+</html>
