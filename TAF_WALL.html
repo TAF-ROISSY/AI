@@ -100,6 +100,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:28px;min-height:
 .row.hot .rm{--fc:var(--sign)}
 .row .tm{--fc:var(--sign)}
 
+.empty{margin:auto;text-align:center;display:flex;flex-direction:column;gap:12px;padding:80px 0}
+.empty b{font-family:"Barlow Condensed";font-weight:700;font-size:40px;color:var(--mute)}
+.empty span{color:var(--dim);font-size:20px}
 .login{margin:auto;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center;padding:60px 0}
 .login b{font-family:"Barlow Condensed";font-weight:700;font-size:44px}
 .login span{color:var(--mute);font-size:22px;max-width:640px}
@@ -194,7 +197,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:28px;min-height:
     <span class="al">Alertes</span>
     <div class="tk"><div id="tick"></div></div>
     <span class="snd" id="snd">Son coupé, touchez l'écran</span>
-    <span id="upd"></span><span>v2.4</span>
+    <span id="upd"></span><span>v2.5</span>
   </footer>
 
   <div class="news" id="news">
@@ -311,12 +314,15 @@ function render(d,paging){
   d._ne=expAll.length;const tpE=pages(expAll.length,CONFIG.MAX_EXPORT_ROWS);if(PG.exp>=tpE)PG.exp=0;
   const exp=expAll.slice(PG.exp*CONFIG.MAX_EXPORT_ROWS,(PG.exp+1)*CONFIG.MAX_EXPORT_ROWS);
   const rows=$("rows");
+  if(rows.querySelector(".empty,.login"))rows.innerHTML="";
+  if(OPS){$("bt").textContent="Demandes export";}
+  if(!expAll.length){rows.innerHTML='<div class="empty"><b>Aucune demande export en cours</b><span>Le tableau se remplit dès qu\'une demande arrive dans TAF OPS.</span></div>';}
   while(rows.children.length<exp.length){
     const r=document.createElement("div");r.className="row";
     r.innerHTML=`<div class="fl tm"></div><div class="fl"></div><div class="fl"></div><div class="fl"></div><div class="fl rm"></div>`;
     rows.appendChild(r);
   }
-  while(rows.children.length>exp.length)rows.lastChild.remove();
+  if(expAll.length)while(rows.children.length>exp.length)rows.lastChild.remove();
   exp.forEach((x,i)=>{
     const r=rows.children[i],f=r.querySelectorAll(".fl"),m=mins(x.etd);
     const hot=x.req?x.hot:x.ops?(x.hot||(x.etd&&new Date(x.etd)<=new Date(new Date().toDateString()+" 23:59"))):(m<180&&m>0&&x.step<4);
@@ -329,8 +335,8 @@ function render(d,paging){
     flapSet(f[3],x.client,x.req?14:16,dl);
     flapSet(f[4],rem,x.req?12:13,dl);
   });
-  if(!built){const f=rows.children[0]?.querySelectorAll(".fl");if(f)[...$("cols").children].forEach((c,k)=>c.style.width=f[k].offsetWidth+"px");}
-  built=true;
+  if(!built&&exp.length){const f=rows.children[0]?.querySelectorAll(".fl");if(f&&f.length)[...$("cols").children].forEach((c,k)=>c.style.width=f[k].offsetWidth+"px");}
+  if(exp.length)built=true;
   const n=expAll[0];
   if(n&&n.req){$("bt").textContent="Demandes export";document.querySelectorAll("#cols span")[0].innerHTML="Reçue<em>Received</em>";document.querySelectorAll("#cols span")[1].innerHTML="LTA<em>AWB</em>";}
   const pgE=dots(PG.exp,tpE);
@@ -404,13 +410,17 @@ const DONE=/sent|transmi|valid|done|clos|archiv|clear|cancel|annul|deleted|dupli
 function fromOps(list,reqs,decls){
   const act=(Array.isArray(list)?list:(list?.items||list?.cases||[])).filter(c=>!FINAL.test(up(c.status))&&!c.archived);
   const by=t=>act.filter(c=>caseType(c)===t);
+  /* une demande ou déclaration export ne compte que si son dossier TAF OPS est encore actif
+     (les dossiers archivés et les déclarations annulées sont ignorés, comme dans TAF OPS) */
+  const live=new Set(act.map(c=>c.case_id).filter(Boolean));
+  const vivant=x=>x.case_id&&live.has(x.case_id)&&!/annul/i.test(String(x.stage_label||x.status_label||""));
   const exp=by("Export"),gc=by("General Cargo"),ex=by("Express");
   const ref=c=>c.reference||c.client_reference||String(c.case_id||"").slice(0,10);
   const side=c=>({ref:ref(c),client:c.client||c.client_name||"Client",statut:String(c.status||"—").charAt(0)+String(c.status||"—").slice(1).toLowerCase(),niv:niveau(c),
     info:[c.reference||c.client_reference||"",c.lta?"LTA "+c.lta:"",c.flight?"vol "+c.flight:""].filter(Boolean).join(", ")||(c.created_at?"Ouvert le "+new Date(c.created_at).toLocaleDateString("fr-FR"):"")});
   return {
-    declarations:{export:decls?arr(decls).filter(x=>!DONE.test(String(x.status||""))&&!x.duplicate_of).length:exp.filter(declPending).length,cargo:gc.filter(declPending).length,express:ex.filter(declPending).length},
-    export:reqs?arr(reqs).filter(x=>!DONE.test(String(x.status||""))).map(x=>({ref:x.id||x.reference,client:x.client||x.sender||"Client",dest:x.destination||"",ville:pays(x.destination),vol:x.lta||"",
+    declarations:{export:decls?arr(decls).filter(x=>vivant(x)&&!DONE.test(String(x.status||""))&&!x.duplicate_of).length:exp.filter(declPending).length,cargo:gc.filter(declPending).length,express:ex.filter(declPending).length},
+    export:reqs?arr(reqs).filter(x=>vivant(x)&&!DONE.test(String(x.status||""))).map(x=>({ref:x.id||x.reference,client:x.client||x.sender||"Client",dest:x.destination||"",ville:pays(x.destination),vol:x.lta||"",
       etd:x.received_at,remark:up(x.status_label||x.status),hot:/anomal|bloq|erreur|error/i.test(String(x.status||"")),step:0,ops:true,req:true})):exp.map(c=>({ref:c.case_id||ref(c),client:c.client||c.client_name||"Client",dest:c.destination_country||"",ville:c.destination_country||c.consignee||"",vol:c.flight||"",
       etd:c.arrival_date||c.request_date||c.created_at,remark:up(c.status),hot:!!c.urgent||niveau(c)==="b",step:0,ops:true})),
     cargo:gc.map(side),express:ex.map(side)
