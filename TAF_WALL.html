@@ -197,7 +197,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:28px;min-height:
     <span class="al">Alertes</span>
     <div class="tk"><div id="tick"></div></div>
     <span class="snd" id="snd">Son coupé, touchez l'écran</span>
-    <span id="upd"></span><span>v2.5</span>
+    <span id="upd"></span><span>v2.6</span>
   </footer>
 
   <div class="news" id="news">
@@ -412,7 +412,8 @@ function fromOps(list,reqs,decls){
   const by=t=>act.filter(c=>caseType(c)===t);
   /* une demande ou déclaration export ne compte que si son dossier TAF OPS est encore actif
      (les dossiers archivés et les déclarations annulées sont ignorés, comme dans TAF OPS) */
-  const live=new Set(act.map(c=>c.case_id).filter(Boolean));
+  /* règle de Christophe : seules les demandes dont le dossier est « NOUVELLE DEMANDE » ou « EN COURS » */
+  const live=new Set(act.filter(c=>/^(NOUVELLE DEMANDE|EN COURS)$/.test(up(c.status))).map(c=>c.case_id).filter(Boolean));
   const vivant=x=>x.case_id&&live.has(x.case_id)&&!/annul/i.test(String(x.stage_label||x.status_label||""));
   const exp=by("Export"),gc=by("General Cargo"),ex=by("Express");
   const ref=c=>c.reference||c.client_reference||String(c.case_id||"").slice(0,10);
