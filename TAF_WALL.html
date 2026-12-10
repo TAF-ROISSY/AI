@@ -89,7 +89,7 @@ main{display:grid;grid-template-columns:1fr 420px;gap:30px;min-height:0}
 .cols,.row{justify-content:space-between}
 .cols{padding:0 0 10px 14px;color:var(--mute);font-size:16px;font-weight:500;border-bottom:1px solid rgba(255,255,255,.07)}
 .cols span em{font-style:normal;color:var(--dim);margin-left:6px}
-.rows{display:flex;flex-direction:column;flex:1;justify-content:space-around;padding-top:6px}
+.rows{display:flex;flex-direction:column;flex:1;justify-content:flex-start;gap:12px;padding-top:12px}
 .row{position:relative;padding:7px 0 9px 14px}
 .row .pg{position:absolute;left:14px;right:0;bottom:2px;height:2px;display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
 .row .pg i{background:rgba(255,255,255,.06);border-radius:1px}
@@ -160,7 +160,7 @@ main{display:grid;grid-template-columns:1fr 420px;gap:30px;min-height:0}
         <div class="nx" id="nx"></div>
       </div>
       <div class="cols" id="cols">
-        <span>Heure<em>Time</em></span><span>Vol<em>Flight</em></span><span>Destination</span><span>Client</span><span>Remarques<em>Remarks</em></span>
+        <span>Départ<em>Departure</em></span><span>Vol<em>Flight</em></span><span>Destination</span><span>Client</span><span>Remarques<em>Remarks</em></span>
       </div>
       <div class="rows" id="rows"></div>
     </section>
@@ -183,7 +183,7 @@ main{display:grid;grid-template-columns:1fr 420px;gap:30px;min-height:0}
     <span class="al">Alertes</span>
     <div class="tk"><div id="tick"></div></div>
     <span class="snd" id="snd">Son coupé, touchez l'écran</span>
-    <span id="upd"></span><span>v2.0</span>
+    <span id="upd"></span><span>v2.1</span>
   </footer>
 
   <div class="news" id="news">
@@ -192,6 +192,7 @@ main{display:grid;grid-template-columns:1fr 420px;gap:30px;min-height:0}
   </div>
 </div>
 
+<script src="env-config.js" onerror="void 0"></script>
 <script>
 /* =========================================================
    CONFIG — brancher ici l'API TAF OPS (puis taf-core).
@@ -275,6 +276,8 @@ function flapSet(el,text,len,delay=0){
 }
 
 /* ---------- rendu ---------- */
+const fmtWhen=v=>{if(!v)return "--:--";const d=new Date(v);if(isNaN(d))return String(v).slice(0,5);
+  return /T\d\d:\d\d/.test(String(v))&&!/T00:00/.test(String(v))&&d.toDateString()===new Date().toDateString()?fmtT(v):d.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"});};
 const fmtT=iso=>new Date(iso).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
 const mins=iso=>(new Date(iso)-Date.now())/60000;
 const ORD={b:0,w:1,i:2,n:3,ok:4};
@@ -286,7 +289,7 @@ function render(d){
   flapSet($("dEx"),String(dc.express??0).padStart(2,"0"),2);
   flapSet($("dPe"),"--",2);
 
-  const exp=[...d.export].filter(x=>x.step<5||mins(x.etd)>-30).sort((a,b)=>new Date(a.etd)-new Date(b.etd)).slice(0,CONFIG.MAX_EXPORT_ROWS);
+  const exp=[...d.export].filter(x=>x.ops||x.step<5||mins(x.etd)>-30).sort((a,b)=>new Date(a.etd)-new Date(b.etd)).slice(0,CONFIG.MAX_EXPORT_ROWS);
   const rows=$("rows");
   while(rows.children.length<exp.length){
     const r=document.createElement("div");r.className="row";
@@ -296,11 +299,11 @@ function render(d){
   while(rows.children.length>exp.length)rows.lastChild.remove();
   exp.forEach((x,i)=>{
     const r=rows.children[i],f=r.querySelectorAll(".fl"),m=mins(x.etd);
-    const hot=m<180&&m>0&&x.step<4;
+    const hot=x.ops?(x.hot||(x.etd&&new Date(x.etd)<=new Date(new Date().toDateString()+" 23:59"))):(m<180&&m>0&&x.step<4);
     r.classList.toggle("hot",hot);
-    const rem=hot?(m<60?"URGENT "+Math.round(m)+" MIN":STEPS[x.step]):STEPS[x.step];
+    const rem=x.ops?x.remark:(hot?(m<60?"URGENT "+Math.round(m)+" MIN":STEPS[x.step]):STEPS[x.step]);
     const dl=built?0:i*140;
-    flapSet(f[0],fmtT(x.etd),5,dl);
+    flapSet(f[0],fmtWhen(x.etd),5,dl);
     flapSet(f[1],x.vol,6,dl);
     flapSet(f[2],x.ville||x.dest,11,dl);
     flapSet(f[3],x.client,16,dl);
@@ -309,7 +312,7 @@ function render(d){
   if(!built){const f=rows.children[0]?.querySelectorAll(".fl");if(f)[...$("cols").children].forEach((c,k)=>c.style.width=f[k].offsetWidth+"px");}
   built=true;
   const n=exp[0];
-  $("nx").innerHTML=n?`Prochain départ <b>${fmtT(n.etd)}</b>, vol ${esc(n.vol)} pour ${esc(n.ville||n.dest)}`:"";
+  $("nx").innerHTML=n?`Prochain départ <b>${fmtWhen(n.etd)}</b>, vol ${esc(n.vol)} pour ${esc(n.ville||n.dest)}`:"";
 
   const side=(id,items)=>{
     const c=k=>items.filter(x=>x.niv===k).length;
@@ -325,7 +328,8 @@ function render(d){
   side("gc",d.cargo);side("ex",d.express);
 
   const al=[
-    ...d.export.filter(x=>{const m=mins(x.etd);return m>0&&m<180&&x.step<4;}).map(x=>`Vol ${x.vol} pour ${x.ville||x.dest} à ${fmtT(x.etd)} : ${x.client} encore à l'étape « ${STEPS[x.step].toLowerCase()} »`),
+    ...d.export.filter(x=>!x.ops&&(()=>{const m=mins(x.etd);return m>0&&m<180&&x.step<4;})()).map(x=>`Vol ${x.vol} pour ${x.ville||x.dest} à ${fmtT(x.etd)} : ${x.client} encore à l'étape « ${STEPS[x.step].toLowerCase()} »`),
+    ...d.export.filter(x=>x.ops&&x.hot).map(x=>`Export ${x.client}${x.vol?", vol "+x.vol:""} : ${x.remark.toLowerCase()}`),
     ...d.cargo.filter(x=>x.niv==="b").map(x=>`General Cargo ${x.ref}, ${x.client} : ${x.statut.toLowerCase()}`),
     ...d.express.filter(x=>x.niv==="b").map(x=>`Express ${x.ref}, ${x.client} : ${x.statut.toLowerCase()}`)
   ];
@@ -359,14 +363,44 @@ function handle(d){
   if(seen){const nv=d.export.filter(x=>!seen.has(x.ref));if(nv.length)notifyNew(nv);}
   seen=new Set(d.export.map(x=>x.ref));render(d);
 }
+/* ---------- branchement TAF OPS (AWS) ----------
+   Actif quand la page est servie par TAF OPS (env-config.js fournit l'API).
+   Lecture seule : un seul GET /cases toutes les 2 minutes. */
+const OPS=(window.TAF_OPS_CONFIG&&window.TAF_OPS_CONFIG.api)?window.TAF_OPS_CONFIG:null;
+if(OPS)CONFIG.REFRESH_SEC=120;
+const up=v=>String(v??"").trim().toLocaleUpperCase("fr-FR");
+const FINAL=/^(LIVR[ÉE]|CL[ÔO]TUR[ÉE]|ANNUL[ÉE]|ARCHIV)/;
+function caseType(c){const v=String(c.case_type||c.module||"").toLowerCase();if(v.includes("export"))return "Export";if(v.includes("express"))return "Express";if(v.includes("pér")||v.includes("periss"))return "Périssable";return "General Cargo";}
+function declPending(c){return !c.customs_declaration_number&&!/transmis|valid|bae|libér|dédouan/i.test(String(c.customs_status||""));}
+function niveau(c){const s=up(c.status);if(c.urgent||/CONTR[ÔO]LE|VISITE|BLOQU|LITIGE/.test(s))return "b";if(/ATTENTE/.test(s))return "w";if(/BAE|LIVRAISON/.test(s))return "ok";if(/NOUVELLE/.test(s))return "n";return "i";}
+function fromOps(list){
+  const act=(Array.isArray(list)?list:(list?.items||list?.cases||[])).filter(c=>!FINAL.test(up(c.status))&&!c.archived);
+  const by=t=>act.filter(c=>caseType(c)===t);
+  const exp=by("Export"),gc=by("General Cargo"),ex=by("Express");
+  const ref=c=>c.reference||c.client_reference||String(c.case_id||"").slice(0,10);
+  const side=c=>({ref:ref(c),client:c.client||c.client_name||"Client",statut:String(c.status||"—").charAt(0)+String(c.status||"—").slice(1).toLowerCase(),niv:niveau(c),
+    info:[c.reference||c.client_reference||"",c.lta?"LTA "+c.lta:"",c.flight?"vol "+c.flight:""].filter(Boolean).join(", ")||(c.created_at?"Ouvert le "+new Date(c.created_at).toLocaleDateString("fr-FR"):"")});
+  return {
+    declarations:{export:exp.filter(declPending).length,cargo:gc.filter(declPending).length,express:ex.filter(declPending).length},
+    export:exp.map(c=>({ref:c.case_id||ref(c),client:c.client||c.client_name||"Client",dest:c.destination_country||"",ville:c.destination_country||c.consignee||"",vol:c.flight||"",
+      etd:c.arrival_date||c.request_date||c.created_at,remark:up(c.status),hot:!!c.urgent||niveau(c)==="b",step:0,ops:true})),
+    cargo:gc.map(side),express:ex.map(side)
+  };
+}
 async function load(){
+  if(OPS){
+    if(!sessionStorage.getItem("tafV4")){$("upd").textContent="Connectez-vous à TAF OPS dans cet onglet, puis rouvrez TAF WALL";return;}
+    try{const r=await fetch(OPS.api+"/cases",{cache:"no-store"});if(!r.ok)throw 0;handle(fromOps(await r.json()));}
+    catch(e){$("upd").textContent="Connexion à TAF OPS perdue, nouvel essai dans 2 minutes";}
+    return;
+  }
   if(!CONFIG.API_URL){handle(DEMO);return;}
   try{const r=await fetch(CONFIG.API_URL,{cache:"no-store",credentials:"include"});if(!r.ok)throw 0;handle(await r.json());}
   catch(e){$("upd").textContent="Connexion à TAF OPS perdue, nouvel essai dans une minute";}
 }
 const FAKE=[["Maison Kayser","LAX","Los Angeles","AF066"],["Ladurée","TPE","Taipei","CI76"],["Écailler du Bistrot","MRU","Maurice","MK15"],["Poilâne","SYD","Sydney","QF34"]];
 let fk=0,num=1195;
-if(!CONFIG.API_URL)setInterval(()=>{
+if(!CONFIG.API_URL&&!OPS)setInterval(()=>{
   const f=FAKE[fk++%FAKE.length];
   DEMO.export.push({ref:"EXP-26-"+(num++),client:f[0],dest:f[1],ville:f[2],vol:f[3],etd:h(30+Math.random()*120),poids:300,step:0});
   DEMO.declarations.export++;load();
