@@ -74,7 +74,7 @@ body{font-family:"Barlow",system-ui,sans-serif;color:var(--ink);
 .mid .ch{--cw:34px;--chh:56px;--fs:44px;border-radius:4px}
 
 /* ---------- tableau des départs export ---------- */
-main{display:grid;grid-template-columns:1fr 420px;gap:30px;min-height:0}
+main{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:28px;min-height:0}
 .board{background:linear-gradient(180deg,#20252d,var(--housing));border-radius:14px;padding:22px 26px 18px;
   box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06),inset 0 0 0 1px rgba(0,0,0,.5);
   display:flex;flex-direction:column;min-height:0;position:relative}
@@ -84,7 +84,7 @@ main{display:grid;grid-template-columns:1fr 420px;gap:30px;min-height:0}
 .bh h2 small{font-weight:500;color:var(--mute);font-size:26px}
 .bh .nx{color:var(--mute);font-size:19px}
 .bh .nx b{color:var(--ink);font-weight:600}
-.cols,.row{display:grid;grid-template-columns:var(--g);column-gap:22px;align-items:center}
+.cols,.row{display:grid;grid-template-columns:var(--g);column-gap:18px;align-items:center}
 .board{--g:auto auto auto auto auto}
 .cols,.row{justify-content:space-between}
 .cols{padding:0 0 10px 14px;color:var(--mute);font-size:16px;font-weight:500;border-bottom:1px solid rgba(255,255,255,.07)}
@@ -100,6 +100,17 @@ main{display:grid;grid-template-columns:1fr 420px;gap:30px;min-height:0}
 .row.hot .rm{--fc:var(--sign)}
 .row .tm{--fc:var(--sign)}
 
+.login{margin:auto;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center;padding:60px 0}
+.login b{font-family:"Barlow Condensed";font-weight:700;font-size:44px}
+.login span{color:var(--mute);font-size:22px;max-width:640px}
+.login a{margin-top:10px;background:var(--sign);color:#14171c;text-decoration:none;font-weight:700;font-size:22px;padding:14px 30px;border-radius:10px}
+.login a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+/* pagination automatique */
+.pgi{display:inline-flex;gap:6px;margin-right:14px;vertical-align:middle}
+.pgi i{width:22px;height:4px;border-radius:2px;background:rgba(255,255,255,.15)}
+.pgi i.on{background:var(--sign)}
+.turn{animation:turn .5s ease}
+@keyframes turn{from{opacity:0;transform:translateY(8px)}}
 /* ---------- colonne import / express ---------- */
 .side{display:grid;grid-template-rows:1fr 1fr;gap:30px;min-height:0}
 .sec{display:flex;flex-direction:column;min-height:0;border-top:3px solid var(--c);padding-top:16px}
@@ -126,7 +137,7 @@ main{display:grid;grid-template-columns:1fr 420px;gap:30px;min-height:0}
 
 /* ---------- arrivée d'une nouvelle demande export ---------- */
 .news{position:absolute;left:40px;right:40px;top:34px;height:122px;z-index:9;border-radius:14px;background:var(--sign);color:#14171c;
-  display:flex;align-items:center;gap:30px;padding:0 40px;transform:translateY(-180px);transition:transform .7s cubic-bezier(.2,1.3,.4,1);
+  display:flex;align-items:center;gap:30px;padding:0 40px;transform:translateY(-420px);transition:transform .7s cubic-bezier(.2,1.3,.4,1);
   box-shadow:0 24px 70px rgba(255,196,0,.35)}
 .news.show{transform:none}
 .news svg{width:64px;height:64px;flex:none}
@@ -156,7 +167,7 @@ main{display:grid;grid-template-columns:1fr 420px;gap:30px;min-height:0}
   <main>
     <section class="board">
       <div class="bh">
-        <h2><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>Départs export <small>Export departures</small></h2>
+        <h2><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span id="bt">Départs export</span> <small>Export departures</small></h2>
         <div class="nx" id="nx"></div>
       </div>
       <div class="cols" id="cols">
@@ -183,7 +194,7 @@ main{display:grid;grid-template-columns:1fr 420px;gap:30px;min-height:0}
     <span class="al">Alertes</span>
     <div class="tk"><div id="tick"></div></div>
     <span class="snd" id="snd">Son coupé, touchez l'écran</span>
-    <span id="upd"></span><span>v2.1</span>
+    <span id="upd"></span><span>v2.4</span>
   </footer>
 
   <div class="news" id="news">
@@ -281,15 +292,24 @@ const fmtWhen=v=>{if(!v)return "--:--";const d=new Date(v);if(isNaN(d))return St
 const fmtT=iso=>new Date(iso).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
 const mins=iso=>(new Date(iso)-Date.now())/60000;
 const ORD={b:0,w:1,i:2,n:3,ok:4};
-let built=false;
-function render(d){
+let built=false,LAST=null;
+const PG={exp:0,gc:0,ex:0},PAGE_SEC=12;
+const pages=(n,m)=>Math.max(1,Math.ceil(n/m));
+const dots=(i,n)=>n>1?`<span class="pgi">${Array.from({length:n},(_,k)=>`<i class="${k===i?"on":""}"></i>`).join("")}</span>`:"";
+setInterval(()=>{if(!LAST)return;let ch=false;
+  for(const [k,n,m] of [["exp",LAST._ne,CONFIG.MAX_EXPORT_ROWS],["gc",LAST.cargo.length,CONFIG.MAX_SIDE_ROWS],["ex",LAST.express.length,CONFIG.MAX_SIDE_ROWS]]){const t=pages(n,m);if(t>1){PG[k]=(PG[k]+1)%t;ch=true;}}
+  if(ch)render(LAST,true);},PAGE_SEC*1000);
+function render(d,paging){
+  LAST=d;
   const dc=d.declarations||{export:d.export.filter(x=>x.declAttente).length,cargo:d.cargo.filter(x=>x.declAttente).length,express:d.express.filter(x=>x.declAttente).length};
   flapSet($("dExp"),String(dc.export??0).padStart(2,"0"),2);
   flapSet($("dGc"),String(dc.cargo??0).padStart(2,"0"),2);
   flapSet($("dEx"),String(dc.express??0).padStart(2,"0"),2);
   flapSet($("dPe"),"--",2);
 
-  const exp=[...d.export].filter(x=>x.ops||x.step<5||mins(x.etd)>-30).sort((a,b)=>new Date(a.etd)-new Date(b.etd)).slice(0,CONFIG.MAX_EXPORT_ROWS);
+  const expAll=[...d.export].filter(x=>x.ops||x.step<5||mins(x.etd)>-30).sort((a,b)=>(a.req?new Date(b.etd)-new Date(a.etd):new Date(a.etd)-new Date(b.etd)));
+  d._ne=expAll.length;const tpE=pages(expAll.length,CONFIG.MAX_EXPORT_ROWS);if(PG.exp>=tpE)PG.exp=0;
+  const exp=expAll.slice(PG.exp*CONFIG.MAX_EXPORT_ROWS,(PG.exp+1)*CONFIG.MAX_EXPORT_ROWS);
   const rows=$("rows");
   while(rows.children.length<exp.length){
     const r=document.createElement("div");r.className="row";
@@ -299,30 +319,34 @@ function render(d){
   while(rows.children.length>exp.length)rows.lastChild.remove();
   exp.forEach((x,i)=>{
     const r=rows.children[i],f=r.querySelectorAll(".fl"),m=mins(x.etd);
-    const hot=x.ops?(x.hot||(x.etd&&new Date(x.etd)<=new Date(new Date().toDateString()+" 23:59"))):(m<180&&m>0&&x.step<4);
+    const hot=x.req?x.hot:x.ops?(x.hot||(x.etd&&new Date(x.etd)<=new Date(new Date().toDateString()+" 23:59"))):(m<180&&m>0&&x.step<4);
     r.classList.toggle("hot",hot);
     const rem=x.ops?x.remark:(hot?(m<60?"URGENT "+Math.round(m)+" MIN":STEPS[x.step]):STEPS[x.step]);
     const dl=built?0:i*140;
     flapSet(f[0],fmtWhen(x.etd),5,dl);
-    flapSet(f[1],x.vol,6,dl);
-    flapSet(f[2],x.ville||x.dest,11,dl);
-    flapSet(f[3],x.client,16,dl);
-    flapSet(f[4],rem,13,dl);
+    flapSet(f[1],x.vol,x.req?12:6,dl);
+    flapSet(f[2],x.ville||x.dest,x.req?10:11,dl);
+    flapSet(f[3],x.client,x.req?14:16,dl);
+    flapSet(f[4],rem,x.req?12:13,dl);
   });
   if(!built){const f=rows.children[0]?.querySelectorAll(".fl");if(f)[...$("cols").children].forEach((c,k)=>c.style.width=f[k].offsetWidth+"px");}
   built=true;
-  const n=exp[0];
-  $("nx").innerHTML=n?`Prochain départ <b>${fmtWhen(n.etd)}</b>, vol ${esc(n.vol)} pour ${esc(n.ville||n.dest)}`:"";
+  const n=expAll[0];
+  if(n&&n.req){$("bt").textContent="Demandes export";document.querySelectorAll("#cols span")[0].innerHTML="Reçue<em>Received</em>";document.querySelectorAll("#cols span")[1].innerHTML="LTA<em>AWB</em>";}
+  const pgE=dots(PG.exp,tpE);
+  $("nx").innerHTML=pgE+(n&&n.req?`${d.export.length} demande${d.export.length>1?"s":""} export en cours, dernière reçue <b>${fmtWhen(n.etd)}</b>`:n?`Prochain départ <b>${fmtWhen(n.etd)}</b>, vol ${esc(n.vol)} pour ${esc(n.ville||n.dest)}`:"");
 
   const side=(id,items)=>{
+    const tp=pages(items.length,CONFIG.MAX_SIDE_ROWS);if(PG[id]>=tp)PG[id]=0;
     const c=k=>items.filter(x=>x.niv===k).length;
-    $(id+"N").textContent=items.length+" dossiers ouverts";
+    $(id+"N").innerHTML=dots(PG[id],tp)+items.length+" dossiers ouverts";
     const parts=[];
     if(c("b"))parts.push(`<b style="color:var(--stop)">${c("b")} bloqué${c("b")>1?"s":""}</b>`);
     if(c("w")+c("i"))parts.push(`<b style="color:var(--sign)">${c("w")+c("i")} en cours</b>`);
     if(c("ok"))parts.push(`<b style="color:var(--go)">${c("ok")} terminé${c("ok")>1?"s":""}</b>`);
     $(id+"Sum").innerHTML=parts.join(", ")||"Rien en cours";
-    $(id+"List").innerHTML=[...items].sort((a,b)=>ORD[a.niv]-ORD[b.niv]).slice(0,CONFIG.MAX_SIDE_ROWS).map(x=>
+    const L=$(id+"List");if(paging){L.classList.remove("turn");void L.offsetWidth;L.classList.add("turn");}
+    L.innerHTML=[...items].sort((a,b)=>ORD[a.niv]-ORD[b.niv]).slice(PG[id]*CONFIG.MAX_SIDE_ROWS,(PG[id]+1)*CONFIG.MAX_SIDE_ROWS).map(x=>
       `<div class="it"><span class="n">${esc(x.client)}</span><span class="st k-${x.niv in ORD?x.niv:"n"}">${esc(x.statut)}</span><span class="i">${esc(x.info||x.ref)}</span></div>`).join("");
   };
   side("gc",d.cargo);side("ex",d.express);
@@ -373,7 +397,11 @@ const FINAL=/^(LIVR[ÉE]|CL[ÔO]TUR[ÉE]|ANNUL[ÉE]|ARCHIV)/;
 function caseType(c){const v=String(c.case_type||c.module||"").toLowerCase();if(v.includes("export"))return "Export";if(v.includes("express"))return "Express";if(v.includes("pér")||v.includes("periss"))return "Périssable";return "General Cargo";}
 function declPending(c){return !c.customs_declaration_number&&!/transmis|valid|bae|libér|dédouan/i.test(String(c.customs_status||""));}
 function niveau(c){const s=up(c.status);if(c.urgent||/CONTR[ÔO]LE|VISITE|BLOQU|LITIGE/.test(s))return "b";if(/ATTENTE/.test(s))return "w";if(/BAE|LIVRAISON/.test(s))return "ok";if(/NOUVELLE/.test(s))return "n";return "i";}
-function fromOps(list){
+const REG=(()=>{try{return new Intl.DisplayNames(["fr"],{type:"region"})}catch(e){return null}})();
+const pays=c=>{c=String(c||"").trim();if(/^[A-Za-z]{2}$/.test(c)&&REG){try{return REG.of(c.toUpperCase())}catch(e){}}return c;};
+const arr=d=>Array.isArray(d)?d:(d&&(d.items||d.requests||d.exports||d.cases||d.data))||[];
+const DONE=/sent|transmi|valid|done|clos|archiv|clear|cancel|annul|deleted|duplicate/i;
+function fromOps(list,reqs,decls){
   const act=(Array.isArray(list)?list:(list?.items||list?.cases||[])).filter(c=>!FINAL.test(up(c.status))&&!c.archived);
   const by=t=>act.filter(c=>caseType(c)===t);
   const exp=by("Export"),gc=by("General Cargo"),ex=by("Express");
@@ -381,16 +409,24 @@ function fromOps(list){
   const side=c=>({ref:ref(c),client:c.client||c.client_name||"Client",statut:String(c.status||"—").charAt(0)+String(c.status||"—").slice(1).toLowerCase(),niv:niveau(c),
     info:[c.reference||c.client_reference||"",c.lta?"LTA "+c.lta:"",c.flight?"vol "+c.flight:""].filter(Boolean).join(", ")||(c.created_at?"Ouvert le "+new Date(c.created_at).toLocaleDateString("fr-FR"):"")});
   return {
-    declarations:{export:exp.filter(declPending).length,cargo:gc.filter(declPending).length,express:ex.filter(declPending).length},
-    export:exp.map(c=>({ref:c.case_id||ref(c),client:c.client||c.client_name||"Client",dest:c.destination_country||"",ville:c.destination_country||c.consignee||"",vol:c.flight||"",
+    declarations:{export:decls?arr(decls).filter(x=>!DONE.test(String(x.status||""))&&!x.duplicate_of).length:exp.filter(declPending).length,cargo:gc.filter(declPending).length,express:ex.filter(declPending).length},
+    export:reqs?arr(reqs).filter(x=>!DONE.test(String(x.status||""))).map(x=>({ref:x.id||x.reference,client:x.client||x.sender||"Client",dest:x.destination||"",ville:pays(x.destination),vol:x.lta||"",
+      etd:x.received_at,remark:up(x.status_label||x.status),hot:/anomal|bloq|erreur|error/i.test(String(x.status||"")),step:0,ops:true,req:true})):exp.map(c=>({ref:c.case_id||ref(c),client:c.client||c.client_name||"Client",dest:c.destination_country||"",ville:c.destination_country||c.consignee||"",vol:c.flight||"",
       etd:c.arrival_date||c.request_date||c.created_at,remark:up(c.status),hot:!!c.urgent||niveau(c)==="b",step:0,ops:true})),
     cargo:gc.map(side),express:ex.map(side)
   };
 }
 async function load(){
   if(OPS){
-    if(!sessionStorage.getItem("tafV4")){$("upd").textContent="Connectez-vous à TAF OPS dans cet onglet, puis rouvrez TAF WALL";return;}
-    try{const r=await fetch(OPS.api+"/cases",{cache:"no-store"});if(!r.ok)throw 0;handle(fromOps(await r.json()));}
+    if(!sessionStorage.getItem("tafV4")){
+      ["dExp","dGc","dEx","dPe"].forEach(id=>flapSet($(id),"--",2));
+      $("rows").innerHTML='<div class="login"><b>Connexion à TAF OPS nécessaire</b><span>Connectez-vous avec le compte de l\'écran, puis revenez sur cette page dans le même onglet.</span><a href="index.html">Se connecter à TAF OPS</a></div>';
+      $("upd").textContent="En attente de connexion";return;}
+    try{
+      const get=p=>fetch(OPS.api+p,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
+      const [cases,reqs,decls]=await Promise.all([get("/cases"),get("/export-requests"),get("/customs-exports")]);
+      if(!cases)throw 0;handle(fromOps(cases,reqs,decls));
+    }
     catch(e){$("upd").textContent="Connexion à TAF OPS perdue, nouvel essai dans 2 minutes";}
     return;
   }
